@@ -32,28 +32,19 @@ records, muscle-group corrections and a token-authenticated API.
 
 ## What it looks like
 
-**Importing** is always two steps. The preview lists the sessions in the file and a
-sample of their sets, and flags every row that would be skipped or blanked together
-with the reason — so a bad export is caught before anything is written.
+**Importing** is always two steps: preview first, confirm to write — [Import an export](docs/usage.md#import-an-export).
 
 ![The import preview: the sessions in the file and a sample of their sets](docs/images/import-preview.png)
 
-**Sessions** are the home page: newest first, one row per workout, opened to its
-sets with weight, reps, RPE, volume and estimated 1RM, grouped per exercise. Text,
-program and date filters narrow the list.
+**Sessions** are the home page, newest first, one row per workout — [Sessions](docs/usage.md#sessions).
 
 ![The sessions page: a legs workout expanded into one table per exercise](docs/images/sessions.png)
 
-**Reports** turn the stored history into headline totals, training load over time,
-muscle balance, a consistency calendar, best lifts and PRs, and a year-over-year
-volume comparison. Ranges and programs are in the URL, the charts are inline SVG,
-and a drill-down follows one exercise's estimated 1RM session by session.
+**Reports** turn the stored history into totals, load, muscle balance, consistency, records and a yearly comparison — [Reports](docs/usage.md#reports).
 
 ![The reports page: headline totals, training load, muscle balance, consistency, records and the yearly comparison](docs/images/reports.png)
 
-**The API** reads the same data back. Create a named token on `/tokens/`, copy the
-secret it shows once, and send it as a bearer token; the generated reference at
-`/api/v1/docs` documents every endpoint, its parameters and its response schemas.
+**The API** reads the same data back with a bearer token — [API tokens](docs/usage.md#api-tokens).
 
 ![The tokens page: named tokens with prefix, creation date, expiry and status](docs/images/tokens.png)
 

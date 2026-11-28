@@ -44,15 +44,8 @@ and everything already stored is kept exactly as it is. Re-importing the same
 export changes nothing, and a partial or older export is safe — it adds what is
 missing and never removes anything that is not in the file.
 
-If distinct sets in a session share the same exercise, timestamp and CSV set
-order, the app gives them separate stored orders. It keeps their original CSV
-order for matching later imports and undo restores. Matching compares set values
-at stored precision, including volume and estimated 1RM. The preview's skipped
-set count includes sets already stored and repeated rows in the file.
-
-Each session keeps the time zone it was imported in. Later exports use that zone
-to match sets in the session, including after a server time zone change. New
-sessions use the server's current setting.
+The preview's skipped set count includes sets already stored and repeated rows
+in the file.
 
 What a re-import does with changes you made in Strong:
 
@@ -93,10 +86,6 @@ line numbers affected. A `Weight` of `0` is bodyweight, exactly like an empty
 `Weight`: no weight is stored, it adds no volume, and it appears in bodyweight
 records.
 
-The sessions table on the preview is capped at the newest 200 sessions so a huge
-export stays readable; the session and set counts above it always cover the whole
-file, and confirming imports all of it.
-
 ![The preview with five warnings grouped by cause above the sessions in the file](images/import-warnings.png)
 
 ## Sessions
@@ -134,9 +123,8 @@ and importing the same file again changes nothing.
 
 ## Reports
 
-`/reports/` turns the stored history into training totals and trends. Every block
-uses the same query layer as the API, so a number on the page and the same number
-from `/api/v1/summary` are computed once, not twice.
+`/reports/` turns the stored history into training totals and trends. Reports and
+the API show the same numbers.
 
 ![The reports page: headline totals, training load, muscle balance, consistency, records and the yearly comparison](images/reports.png)
 
@@ -153,7 +141,7 @@ Ranges are exact, not rounded to whole weeks or months. A week or month that onl
 partly overlaps the range is drawn dimmer and marked *partial* (or *in progress*
 for the current one), but no set is left out of the totals. The *All time* range
 is fetched one calendar year at a time, so it works for histories longer than the
-API's five-year request limit.
+[five-year limit](api.md#validation-guardrails).
 
 ### Blocks
 
@@ -185,7 +173,7 @@ API's five-year request limit.
 ### Definitions
 
 Volume is the stored set volume (`weight_kg * reps`), so a bodyweight set adds no
-volume. Estimated 1RM uses Epley's formula, as the API does. A *PR* is strictly
+volume. Estimated 1RM uses Epley's formula, [as the API does](api.md#derived-fields). A *PR* is strictly
 better than the best set before the selected period; *best in period* alone is not
 labelled a PR. Streaks count consecutive calendar days with at least one session;
 *current* is shown only when the latest training day is today or yesterday.
