@@ -222,10 +222,68 @@ the proxy is wired. With `*` that header is ignored by the app, and if
 prints a loud warning on stderr: publish the port on `127.0.0.1` only, never on
 `0.0.0.0`.
 
+### Transport security
+
+TLS and HSTS are the proxy's job, not the app's. Terminate TLS at the proxy and
+send the HSTS header there, so it also covers whatever else that hostname serves.
+Caddy:
+
+```caddyfile
+workouts.example.com {
+    reverse_proxy web:8000
+    header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+}
+```
+
+nginx:
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+```
+
+The app never sends the header itself, so a proxy that does not add it leaves the
+deployment without HSTS. The cookies are the app's side: they are `HttpOnly` and
+`SameSite=Lax` (Django's defaults) and the app sets `Secure` on both in production
+(`SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` in `strong_data/settings.py`,
+lines 73-74), which is why the app must be reached over HTTPS. `STRONG_DEBUG`
+turns `Secure` off, for plain-HTTP local work only.
+
+Failed logins and lockouts are recorded. Every failure is a row in the database,
+pruned per username to django-axes' `AXES_ACCESS_FAILURE_LOG_PER_USER_LIMIT`
+(1000, the default), and logged on the `axes` logger, which writes to the
+container's console and therefore to `docker compose logs web`. Other Django
+records keep reaching that console as well: `LOGGING` configures a root logger at
+`INFO`, so `django.request` warnings are not lost.
+
 ### Rate limiting
 
-The app ships no rate limiter of its own, so put one on the two unauthenticated
-entry points in the reverse proxy — `/accounts/login/` and `/admin/`. For nginx:
+The app limits login attempts itself, on both unauthenticated entry points —
+`/accounts/login/` and `/admin/` — through django-axes:
+
+- five failed logins for one username from one client address lock that pair out
+  for one hour
+- once the pair is locked out, the login is answered with the django-axes lockout
+  response (HTTP 429) instead of the form, so the password is never checked, even
+  when it is the right one
+- a successful login clears the failures counted for that pair
+- every failure is stored in the database and logged on the `axes` logger
+
+The key is the username **and** the client address together, so a lockout costs one
+visitor that one account and nothing else: the same person signing in from another
+address, and every other account, still gets the login form. The address is the one
+the proxy reports in `X-Forwarded-For`: the server trusts that header from
+`STRONG_TRUSTED_PROXY`, keeps the hop that proxy added, and django-axes reads it
+first through `AXES_IPWARE_META_PRECEDENCE_ORDER`, with `REMOTE_ADDR` as the
+fallback. Naming the proxy therefore uses the proxy's own report and ignores a
+value the client sets; with `*`, any client that can reach the port directly can
+choose the address it is counted against, which lets a guesser spread attempts over
+invented addresses but never reaches another account — that is why
+`STRONG_TRUSTED_PROXY` should name the proxy rather than stay `*` (see the wildcard
+warning above). The counters live in SQLite with the rest of the data, survive a
+restart, and expire after the one-hour cooloff.
+
+Proxy-side limiting is then an optional extra layer, useful for throwing away
+obvious junk before it reaches the app. For nginx:
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=auth:10m rate=5r/m;
@@ -280,6 +338,14 @@ fresh container would not see. An installation that mounts a volume at
 `STRONG_PENDING_DIR` can run the command from any container instead.
 
 ## Auto-updates
+
+The release-status request is separate from page rendering: the footer asks
+`/release-status/` after the page has loaded, and that request is the only one that
+talks to GitHub. A cold request (nothing cached yet) may wait up to the upstream
+timeout before it answers. The result is held in the Django cache, which is
+per-process, so any future scheduled fetch has to store its result somewhere shared
+— the SQLite data volume — instead of that cache, or each process would keep its
+own copy and poll GitHub again.
 
 The image carries no updater and no Watchtower label, so nothing restarts the app
 behind your back. If you run Watchtower or Diun, opt this container in explicitly

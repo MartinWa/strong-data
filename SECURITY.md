@@ -23,8 +23,11 @@ contain none of it:
 Fixtures, screenshots, examples and documentation are wholly synthetic; redacting
 real data is not sufficient. An optional local parity check may read a real export
 via `STRONG_LOCAL_CSV` and is skipped when unset; committed tests never do. CI
-fails if a CSV, database, backup or private-path file is tracked
-(`uv run python tools/check_no_private_data.py`).
+fails if a CSV, database, backup, PDF or private-path file is tracked
+(`uv run python tools/check_no_private_data.py`). The same script with
+`--untracked` runs those checks over the files git would add, so a stray export is
+caught before it is committed; ignored paths, `data/` and the private directories
+among them, stay outside that scan.
 
 ## Self-hosting
 

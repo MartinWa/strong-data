@@ -1,13 +1,19 @@
+import os
 import re
 import struct
+import subprocess
 import zlib
 from pathlib import Path
+
+import pytest
 
 from tools.check_no_private_data import (
     MAX_SCAN_BYTES,
     candidate_files,
     content_violations,
     find_violations,
+    main,
+    untracked_files,
 )
 from tools.publish_release import version_number
 
@@ -41,6 +47,13 @@ def test_rejects_private_data_files():
         "reference/init.sql",
     ]
     assert find_violations(paths) == sorted(paths)
+
+
+def test_rejects_private_documents_by_name():
+    assert find_violations(["invoice.pdf", "docs/statement.PDF"]) == [
+        "docs/statement.PDF",
+        "invoice.pdf",
+    ]
 
 
 def test_rejects_sqlite_sidecar_files():
@@ -155,6 +168,32 @@ def test_release_checks_and_attests_each_platform():
     assert text.count("bash tools/check_release_image.sh") == 2
     assert "sbom-amd64.spdx.json" in text
     assert "sbom-arm64.spdx.json" in text
+
+
+def test_each_release_build_is_built_from_scratch():
+    text = (REPO_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    builds = text.split("uses: docker/build-push-action")[1:]
+
+    assert len(builds) == 2
+    for build in builds:
+        assert "no-cache: true" in build
+
+
+def test_ci_builds_the_production_image_without_a_layer_cache():
+    text = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    production = text[text.index("- name: Build production image without publishing") :]
+
+    assert "no-cache: true" in production
+
+
+def test_no_layer_cache_buster_is_left_behind():
+    paths = [REPO_ROOT / "Dockerfile", *sorted((REPO_ROOT / ".github/workflows").glob("*.yml"))]
+
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        assert "OS_PACKAGE_DATE" not in text, path.name
+        assert "os-package-date" not in text, path.name
+        assert "Date the OS package layer" not in text, path.name
 
 
 def test_contributor_agreement_allows_commercial_relicensing():
@@ -357,6 +396,19 @@ def test_content_scan_allows_jpeg_without_exif(tmp_path):
     assert content_violations([str(sample)]) == []
 
 
+@pytest.mark.parametrize("name", ["oversized.png", "oversized.jpg"])
+def test_content_scan_skips_oversized_images_before_reading_them(tmp_path, monkeypatch, name):
+    sample = tmp_path / name
+    sample.write_bytes(b"\x00" * (MAX_SCAN_BYTES + 1))
+
+    def refuse(self):
+        raise AssertionError("oversized image was read")
+
+    monkeypatch.setattr(Path, "read_bytes", refuse)
+
+    assert content_violations([str(sample)]) == []
+
+
 def test_content_scan_reads_the_head_and_tail_of_large_files(tmp_path):
     email = "real.person" + "@" + "corp.example"
     filler = ("a" * 60 + "\n") * (MAX_SCAN_BYTES // 61 + 10)
@@ -379,6 +431,85 @@ def test_repository_content_is_clean():
 
 def test_repository_tracks_no_private_data_files():
     assert find_violations(candidate_files()) == []
+
+
+def staging_repository(path):
+    (path / ".gitignore").write_text("planning/\n", encoding="utf-8")
+    (path / "tracked.txt").write_text("synthetic tracked file\n", encoding="utf-8")
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    subprocess.run(
+        ["git", "init", "-q"],  # noqa: S607
+        cwd=path,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "add", ".gitignore", "tracked.txt"],  # noqa: S607
+        cwd=path,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_untracked_mode_lists_only_files_git_would_add(tmp_path, monkeypatch):
+    staging_repository(tmp_path)
+    (tmp_path / "untracked.md").write_text("synthetic notes\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert untracked_files() == ["untracked.md"]
+    assert candidate_files() == [".gitignore", "tracked.txt"]
+
+
+def test_untracked_mode_flags_private_files_before_they_are_tracked(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    (tmp_path / "export.csv").write_text("Date,Workout Name\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["--untracked"]) == 1
+    assert "export.csv" in capsys.readouterr().out
+    assert main([]) == 0
+
+
+def test_untracked_mode_reuses_the_content_scan(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    email = "real.person" + "@" + "corp.example"
+    (tmp_path / "notes.md").write_text(f"contact {email}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["--untracked"]) == 1
+    assert "notes.md:1: email address" in capsys.readouterr().out
+
+
+def test_untracked_mode_leaves_ignored_private_directories_alone(tmp_path, monkeypatch):
+    staging_repository(tmp_path)
+    (tmp_path / "planning").mkdir()
+    (tmp_path / "planning" / "export.csv").write_text("synthetic\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert untracked_files() == []
+    assert main(["--untracked"]) == 0
+
+
+def test_scanner_fails_outside_a_git_work_tree(tmp_path, monkeypatch, capsys):
+    (tmp_path / "export.csv").write_text("Date,Workout Name\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main([]) == 2
+    assert main(["--untracked"]) == 2
+    assert "not a git working tree" in capsys.readouterr().err
+
+
+def test_scanner_fails_cleanly_without_git(monkeypatch, capsys):
+    def missing_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr("tools.check_no_private_data.subprocess.run", missing_git)
+
+    assert main([]) == 2
+    assert main(["--untracked"]) == 2
+    assert "git is not installed" in capsys.readouterr().err
 
 
 def test_ignore_files_exclude_the_private_directories():

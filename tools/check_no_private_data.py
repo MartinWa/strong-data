@@ -2,15 +2,25 @@
 
 A line that legitimately needs to look like private data (for example a security
 contact address) can opt out of the content scan by carrying the marker
-``hygiene: allow``.
+``hygiene: allow``. ``--untracked`` runs the same checks over the files git would
+add, so a private file is caught before it is committed. The check needs a git
+working tree: outside one it stops with a message instead of guessing which files
+to read.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
+import sys
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
+
+
+class GitUnavailable(Exception):
+    """The scan cannot list files, so it must not pretend the tree is clean."""
+
 
 BAD_SUFFIXES = (
     ".7z",
@@ -21,6 +31,7 @@ BAD_SUFFIXES = (
     ".dump",
     ".env",
     ".gz",
+    ".pdf",
     ".sql",
     ".sqlite",
     ".sqlite3",
@@ -32,6 +43,7 @@ BAD_DIRECTORIES = frozenset({"planning", "reference"})
 MAX_SCAN_BYTES = 2 * 1024 * 1024
 ALLOW_MARKER = "hygiene: allow"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png")
 PNG_METADATA_CHUNKS = frozenset({b"tEXt", b"iTXt", b"zTXt", b"eXIf"})
 JPEG_EXIF_MARKER = b"Exif\x00\x00"
 
@@ -95,6 +107,9 @@ def content_violations(paths: Iterable[str]) -> list[str]:
         candidate = Path(path)
         name = candidate.name.lower()
         try:
+            size = candidate.stat().st_size
+            if name.endswith(IMAGE_SUFFIXES) and size > MAX_SCAN_BYTES:
+                continue
             if name.endswith(".png"):
                 data = candidate.read_bytes()
                 if data.startswith(PNG_SIGNATURE):
@@ -105,7 +120,6 @@ def content_violations(paths: Iterable[str]) -> list[str]:
                 if JPEG_EXIF_MARKER in candidate.read_bytes():
                     findings.append(f"{path}: JPEG Exif metadata")
                 continue
-            size = candidate.stat().st_size
             if size <= MAX_SCAN_BYTES:
                 text = candidate.read_text(encoding="utf-8")
             else:
@@ -125,51 +139,84 @@ def content_violations(paths: Iterable[str]) -> list[str]:
     return findings
 
 
-def tracked_files() -> list[str]:
-    result = subprocess.run(
-        ["git", "ls-files", "-z"],
-        capture_output=True,
-        check=True,
-    )
+def git_files(*arguments: str) -> list[str]:
+    try:
+        result = subprocess.run(["git", *arguments], capture_output=True, check=True)
+    except FileNotFoundError as error:
+        raise GitUnavailable(
+            "git is not installed, so the scan cannot list the files to check."
+        ) from error
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.decode(errors="replace").strip()
+        raise GitUnavailable(f"git {arguments[0]} failed: {detail}") from error
     return [entry.decode() for entry in result.stdout.split(b"\0") if entry]
 
 
-def local_files() -> list[str]:
-    root = Path.cwd()
-    ignored = {".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache"}
-    return [
-        path.relative_to(root).as_posix()
-        for path in root.rglob("*")
-        if path.is_file() and not ignored.intersection(path.parts)
-    ]
+def tracked_files() -> list[str]:
+    return git_files("ls-files", "-z")
 
 
 def candidate_files() -> list[str]:
-    result = subprocess.run(
-        ["git", "rev-parse", "--is-inside-work-tree"],
-        capture_output=True,
-        check=False,
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--is-inside-work-tree"],
+            capture_output=True,
+            check=False,
+        )
+    except FileNotFoundError as error:
+        raise GitUnavailable(
+            "git is not installed, so the scan cannot list the files to check."
+        ) from error
+    if result.returncode != 0 or result.stdout.strip() != b"true":
+        raise GitUnavailable(
+            "this is not a git working tree, so there are no files the scan can list. "
+            "Run the check from a checkout of the repository."
+        )
+    return tracked_files()
+
+
+def untracked_files() -> list[str]:
+    return git_files("ls-files", "-z", "--others", "--exclude-standard")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Fail when private data is present by file name or by content."
     )
-    if result.returncode == 0 and result.stdout.strip() == b"true":
-        return tracked_files()
-    return local_files()
+    parser.add_argument(
+        "--untracked",
+        action="store_true",
+        help="scan files git would add (untracked, ignored paths excluded) instead of the "
+        "tracked tree",
+    )
+    arguments = parser.parse_args(argv)
 
+    if arguments.untracked:
+        scope = "untracked"
+        lister = untracked_files
+    else:
+        scope = "tracked"
+        lister = candidate_files
 
-def main() -> int:
-    files = candidate_files()
+    try:
+        files = lister()
+    except (GitUnavailable, OSError) as error:
+        print(f"Hygiene check cannot run: {error}", file=sys.stderr)
+        return 2
+
     violations = find_violations(files)
     findings = content_violations(files)
     if violations:
-        print("Tracked private-data files found:")
+        print(f"{scope.capitalize()} private-data files found:")
         for path in violations:
             print(f"  {path}")
     if findings:
-        print("Private data found in tracked file contents:")
+        print(f"Private data found in {scope} file contents:")
         for finding in findings:
             print(f"  {finding}")
     if violations or findings:
         return 1
-    print("Hygiene check passed: no private-data files or content are tracked.")
+    print(f"Hygiene check passed: no private-data files or content are {scope}.")
     return 0
 
 
