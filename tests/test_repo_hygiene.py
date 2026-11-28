@@ -3,6 +3,7 @@ import os
 import re
 import struct
 import subprocess
+import time
 import zlib
 from pathlib import Path
 
@@ -465,7 +466,17 @@ def test_repository_tracks_no_private_data_files():
 
 
 def git_environment():
-    return {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    return {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+        "GIT_AUTHOR_NAME": "Synthetic Test",
+        "GIT_AUTHOR_EMAIL": "synthetic@example.com",
+        "GIT_AUTHOR_DATE": "2026-01-01T00:00:00 +0000",
+        "GIT_COMMITTER_NAME": "Synthetic Test",
+        "GIT_COMMITTER_EMAIL": "synthetic@example.com",
+        "GIT_COMMITTER_DATE": "2026-01-01T00:00:00 +0000",
+    }
 
 
 def git_command(path, *arguments):
@@ -483,6 +494,7 @@ def staging_repository(path):
     (path / "tracked.txt").write_text("synthetic tracked file\n", encoding="utf-8")
     git_command(path, "init", "-q")
     git_command(path, "add", ".gitignore", "tracked.txt")
+    git_command(path, "commit", "-q", "-m", "Synthetic initial commit")
 
 
 def test_untracked_mode_lists_only_files_git_would_add(tmp_path, monkeypatch):
@@ -614,6 +626,45 @@ def test_working_copy_of_a_tracked_file_is_scanned_when_it_differs(tmp_path, mon
 
     assert main([]) == 1
     assert "tracked.txt:1: email address" in capsys.readouterr().out
+
+
+def test_renamed_file_working_copy_is_still_scanned(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    git_command(tmp_path, "mv", "tracked.txt", "renamed.txt")
+    email = "real.person" + "@" + "corp.example"
+    (tmp_path / "renamed.txt").write_text(f"contact {email}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main([]) == 1
+    assert "renamed.txt:1: email address" in capsys.readouterr().out
+
+
+def test_assigned_secret_is_found_late_in_a_long_line(tmp_path):
+    value = "Abcdefghijklmnopqrstuvwxyz" + "0123456"
+    sample = tmp_path / "config.js"
+    sample.write_text("x" * (256 * 1024) + f' SECRET_KEY = "{value}"\n', encoding="utf-8")
+
+    assert content_violations([str(sample)]) == [f"{sample}:1: assigned secret"]
+
+
+def test_long_line_with_one_at_sign_scans_quickly(tmp_path, monkeypatch):
+    monkeypatch.setattr("tools.check_no_private_data.MAX_SCAN_BYTES", 4 * MAX_SCAN_BYTES)
+    sample = tmp_path / "minified.json"
+    sample.write_text("b" * MAX_SCAN_BYTES + "@" + "c" * MAX_SCAN_BYTES + "\n", encoding="utf-8")
+
+    started = time.monotonic()
+    findings = content_violations([str(sample)])
+
+    assert findings == []
+    assert time.monotonic() - started < 5
+
+
+def test_exempt_path_that_is_a_link_is_still_reported(tmp_path, monkeypatch):
+    link = tmp_path / ".env.example"
+    link.write_text("placeholder\n", encoding="utf-8")
+    monkeypatch.setattr(Path, "is_symlink", lambda self: True)
+
+    assert content_violations([str(link)]) == [f"{link}: symbolic link not inspected"]
 
 
 def test_long_single_line_is_reported_instead_of_skipped(tmp_path):

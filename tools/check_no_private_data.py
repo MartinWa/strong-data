@@ -332,9 +332,8 @@ def dirty_tracked_files() -> list[str]:
         record = records[index].decode(errors="replace")
         status, path = record[:2], record[3:]
         index += 1
-        if status[0] in {"R", "C"} or status[1] in {"R", "C"}:
+        if "R" in status or "C" in status:
             index += 1
-            continue
         if "??" in status or "D" in status:
             continue
         paths.append(path)
