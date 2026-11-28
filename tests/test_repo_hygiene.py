@@ -560,7 +560,7 @@ def test_untracked_scan_never_follows_a_symlink(tmp_path, monkeypatch, capsys):
 
     assert main(["--untracked"]) == 1
     output = capsys.readouterr().out
-    assert "innocent.md: symlink, not inspected" in output
+    assert "innocent.md: symbolic link not inspected" in output
     assert "email address" not in output
 
 
