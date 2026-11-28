@@ -1,7 +1,9 @@
-"""Login rate limiting locks one username and client address pair at a time."""
+"""Login rate limiting locks one username and connection address pair at a time."""
+
+from datetime import timedelta
 
 import pytest
-from axes.models import AccessFailureLog
+from axes.models import AccessAttempt
 from axes.utils import reset
 from django.contrib.auth import get_user_model
 from django.test import override_settings
@@ -38,7 +40,7 @@ def login(client, route, username, password, address=CLIENT_ADDRESS):
     return client.post(
         reverse(route),
         {"username": username, "password": password},
-        HTTP_X_FORWARDED_FOR=address,
+        REMOTE_ADDR=address,
     )
 
 
@@ -84,8 +86,16 @@ def test_the_same_username_from_another_address_is_not_locked(account, client, r
 
 
 @override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=FAILURE_LIMIT)
-def test_each_failure_is_kept_in_the_failure_log(account, client):
+def test_a_blocked_retry_does_not_extend_the_lockout(account, client):
     for _ in range(FAILURE_LIMIT):
         login(client, "login", USERNAME, WRONG_PASSWORD)
 
-    assert AccessFailureLog.objects.filter(username=USERNAME).count() == FAILURE_LIMIT
+    attempt = AccessAttempt.objects.get(username=USERNAME, ip_address=CLIENT_ADDRESS)
+    expires_at = attempt.attempt_time + timedelta(hours=1)
+    failures = attempt.failures_since_start
+
+    assert login(client, "login", USERNAME, WRONG_PASSWORD).status_code == LOCKOUT_STATUS
+
+    attempt.refresh_from_db()
+    assert attempt.attempt_time + timedelta(hours=1) == expires_at
+    assert attempt.failures_since_start == failures

@@ -2,10 +2,11 @@
 
 A line that legitimately needs to look like private data (for example a security
 contact address) can opt out of the content scan by carrying the marker
-``hygiene: allow``. ``--untracked`` runs the same checks over the files git would
-add, so a private file is caught before it is committed. The check needs a git
-working tree: outside one it stops with a message instead of guessing which files
-to read.
+``hygiene: allow``. Tracked file contents are read from the index, which is what a
+commit would contain; ``--untracked`` runs the same checks over the working copies
+git would add. The check needs a git working tree: outside one it stops with a
+message instead of guessing which files to read. Files are streamed, never loaded
+whole, so a large image is still inspected for metadata.
 """
 
 from __future__ import annotations
@@ -14,8 +15,9 @@ import argparse
 import re
 import subprocess
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path, PurePosixPath
+from typing import BinaryIO
 
 
 class GitUnavailable(Exception):
@@ -41,16 +43,19 @@ BAD_SUFFIXES = (
 )
 BAD_DIRECTORIES = frozenset({"planning", "reference"})
 MAX_SCAN_BYTES = 2 * 1024 * 1024
+BLOCK_BYTES = 64 * 1024
 ALLOW_MARKER = "hygiene: allow"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png")
 PNG_METADATA_CHUNKS = frozenset({b"tEXt", b"iTXt", b"zTXt", b"eXIf"})
 JPEG_EXIF_MARKER = b"Exif\x00\x00"
 
 CONTENT_PATTERNS = (
     ("private key block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("AWS access key", re.compile(r"AKIA[0-9A-Z]{16}")),
-    ("GitHub token", re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}")),
+    (
+        "GitHub token",
+        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{20,})"),
+    ),
     ("Slack token", re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}")),
     (
         "assigned secret",
@@ -87,55 +92,154 @@ def find_violations(paths: Iterable[str]) -> list[str]:
     return sorted(path for path in paths if is_violation(path))
 
 
-def png_metadata_chunks(data: bytes) -> list[str]:
-    chunks = []
-    offset = len(PNG_SIGNATURE)
-    while offset + 8 <= len(data):
-        length = int.from_bytes(data[offset : offset + 4], "big")
-        chunk_type = data[offset + 4 : offset + 8]
+def skip_bytes(stream: BinaryIO, count: int) -> None:
+    remaining = count
+    while remaining > 0:
+        block = stream.read(min(BLOCK_BYTES, remaining))
+        if not block:
+            return
+        remaining -= len(block)
+
+
+def png_metadata_findings(path: str, stream: BinaryIO) -> list[str]:
+    findings = []
+    if stream.read(len(PNG_SIGNATURE)) != PNG_SIGNATURE:
+        return findings
+    while True:
+        header = stream.read(8)
+        if len(header) < 8:
+            return findings
+        length = int.from_bytes(header[:4], "big")
+        chunk_type = header[4:8]
         if chunk_type in PNG_METADATA_CHUNKS:
-            chunks.append(chunk_type.decode("latin-1"))
-        offset += 12 + length
+            findings.append(f"{path}: PNG {chunk_type.decode('latin-1')} metadata chunk")
         if chunk_type == b"IEND":
+            return findings
+        skip_bytes(stream, length + 4)
+
+
+def jpeg_metadata_findings(path: str, stream: BinaryIO) -> list[str]:
+    overlap = b""
+    while True:
+        block = stream.read(BLOCK_BYTES)
+        if not block:
+            return []
+        window = overlap + block
+        if JPEG_EXIF_MARKER in window:
+            return [f"{path}: JPEG Exif metadata"]
+        overlap = window[-(len(JPEG_EXIF_MARKER) - 1) :]
+
+
+def read_text_sample(stream: BinaryIO) -> str:
+    head = stream.read(MAX_SCAN_BYTES)
+    tail = b""
+    while True:
+        block = stream.read(BLOCK_BYTES)
+        if not block:
             break
-    return chunks
+        tail = (tail + block)[-MAX_SCAN_BYTES:]
+    return (head + tail if tail else head).decode("utf-8", errors="ignore")
+
+
+def scan_stream(path: str, stream: BinaryIO) -> list[str]:
+    name = PurePosixPath(path).name.lower()
+    if name.endswith(".png"):
+        return png_metadata_findings(path, stream)
+    if name.endswith((".jpg", ".jpeg")):
+        return jpeg_metadata_findings(path, stream)
+    findings = []
+    for line_number, line in enumerate(read_text_sample(stream).splitlines(), start=1):
+        if ALLOW_MARKER in line:
+            continue
+        for label, pattern in CONTENT_PATTERNS:
+            if pattern.search(line):
+                findings.append(f"{path}:{line_number}: {label}")
+    return findings
 
 
 def content_violations(paths: Iterable[str]) -> list[str]:
     findings = []
     for path in paths:
         candidate = Path(path)
-        name = candidate.name.lower()
-        try:
-            size = candidate.stat().st_size
-            if name.endswith(IMAGE_SUFFIXES) and size > MAX_SCAN_BYTES:
-                continue
-            if name.endswith(".png"):
-                data = candidate.read_bytes()
-                if data.startswith(PNG_SIGNATURE):
-                    for chunk in png_metadata_chunks(data):
-                        findings.append(f"{path}: PNG {chunk} metadata chunk")
-                continue
-            if name.endswith((".jpg", ".jpeg")):
-                if JPEG_EXIF_MARKER in candidate.read_bytes():
-                    findings.append(f"{path}: JPEG Exif metadata")
-                continue
-            if size <= MAX_SCAN_BYTES:
-                text = candidate.read_text(encoding="utf-8")
-            else:
-                with candidate.open("rb") as handle:
-                    head = handle.read(MAX_SCAN_BYTES)
-                    handle.seek(size - MAX_SCAN_BYTES)
-                    tail = handle.read(MAX_SCAN_BYTES)
-                text = (head + tail).decode("utf-8", errors="ignore")
-        except OSError, UnicodeDecodeError:
+        if candidate.is_symlink():
+            findings.append(f"{path}: symlink, not inspected")
             continue
-        for line_number, line in enumerate(text.splitlines(), start=1):
-            if ALLOW_MARKER in line:
+        try:
+            with candidate.open("rb") as stream:
+                findings.extend(scan_stream(path, stream))
+        except OSError as error:
+            findings.append(f"{path}: cannot be inspected ({error.strerror or error})")
+    return findings
+
+
+class BlobStream:
+    """Read at most ``size`` bytes of one blob from a pipe, then stop."""
+
+    def __init__(self, stream: BinaryIO, size: int) -> None:
+        self._stream = stream
+        self._remaining = size
+
+    def read(self, count: int = -1) -> bytes:
+        if self._remaining <= 0:
+            return b""
+        if count < 0 or count > self._remaining:
+            count = self._remaining
+        data = self._stream.read(count)
+        self._remaining -= len(data)
+        return data
+
+    def drain(self) -> None:
+        skip_bytes(self, self._remaining)
+
+
+def index_streams(paths: list[str]) -> Iterator[tuple[str, BlobStream | None]]:
+    newline = "\n"
+    query = "".join(f":{path}{newline}" for path in paths if newline not in path)
+    try:
+        process = subprocess.Popen(
+            ["git", "cat-file", "--batch"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except FileNotFoundError as error:
+        raise GitUnavailable(
+            "git is not installed, so the scan cannot read the indexed content."
+        ) from error
+    if process.stdin is None or process.stdout is None:
+        raise GitUnavailable("git cat-file could not be started.")
+    try:
+        process.stdin.write(query.encode())
+        process.stdin.close()
+        for path in paths:
+            if newline in path:
+                yield path, None
                 continue
-            for label, pattern in CONTENT_PATTERNS:
-                if pattern.search(line):
-                    findings.append(f"{path}:{line_number}: {label}")
+            header = process.stdout.readline()
+            if not header:
+                detail = process.stderr.read() if process.stderr else b""
+                raise GitUnavailable(
+                    f"git cat-file failed: {detail.decode(errors='replace').strip()}"
+                )
+            parts = header.split()
+            if len(parts) < 3:
+                yield path, None
+                continue
+            stream = BlobStream(process.stdout, int(parts[2]))
+            yield path, stream
+            stream.drain()
+            process.stdout.readline()
+    finally:
+        process.wait()
+
+
+def index_content_violations(paths: list[str]) -> list[str]:
+    findings = []
+    for path, stream in index_streams(paths):
+        if stream is None:
+            findings.append(f"{path}: not in the index")
+            continue
+        findings.extend(scan_stream(path, stream))
     return findings
 
 
@@ -194,18 +298,20 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.untracked:
         scope = "untracked"
         lister = untracked_files
+        scanner = content_violations
     else:
         scope = "tracked"
         lister = candidate_files
+        scanner = index_content_violations
 
     try:
         files = lister()
+        findings = scanner(files)
     except (GitUnavailable, OSError) as error:
         print(f"Hygiene check cannot run: {error}", file=sys.stderr)
         return 2
 
     violations = find_violations(files)
-    findings = content_violations(files)
     if violations:
         print(f"{scope.capitalize()} private-data files found:")
         for path in violations:

@@ -242,16 +242,20 @@ add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" alway
 ```
 
 The app never sends the header itself, so a proxy that does not add it leaves the
-deployment without HSTS. The cookies are the app's side: they are `HttpOnly` and
-`SameSite=Lax` (Django's defaults) and the app sets `Secure` on both in production
-(`SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` in `strong_data/settings.py`,
-lines 73-74), which is why the app must be reached over HTTPS. `STRONG_DEBUG`
-turns `Secure` off, for plain-HTTP local work only.
+deployment without HSTS. The cookies are the app's side: `SameSite=Lax` on both
+(Django's default), the session cookie `HttpOnly` (also Django's default), the CSRF
+cookie not `HttpOnly` (Django's default again, and the app does not override it),
+and `Secure` set on both in production (`SESSION_COOKIE_SECURE` and
+`CSRF_COOKIE_SECURE` in `strong_data/settings.py`, lines 73-74), which is why the
+app must be reached over HTTPS. `STRONG_DEBUG` turns `Secure` off, for plain-HTTP
+local work only.
 
-Failed logins and lockouts are recorded. Every failure is a row in the database,
-pruned per username to django-axes' `AXES_ACCESS_FAILURE_LOG_PER_USER_LIMIT`
-(1000, the default), and logged on the `axes` logger, which writes to the
-container's console and therefore to `docker compose logs web`. Other Django
+Failed logins and lockouts are logged, not stored per attempt: each one goes to the
+`axes` logger, which writes to the container's console and therefore to
+`docker compose logs web`, and the retention of that log is the container's own
+rotation. The app keeps no per-attempt table, so submitted usernames, addresses and
+user agents do not accumulate in SQLite or in backups; the only rows django-axes
+writes are the lockout counters, and they expire with the cooloff. Other Django
 records keep reaching that console as well: `LOGGING` configures a root logger at
 `INFO`, so `django.request` warnings are not lost.
 
@@ -260,27 +264,28 @@ records keep reaching that console as well: `LOGGING` configures a root logger a
 The app limits login attempts itself, on both unauthenticated entry points —
 `/accounts/login/` and `/admin/` — through django-axes:
 
-- five failed logins for one username from one client address lock that pair out
-  for one hour
+- five failed logins for one username from one connection address lock that pair
+  out for one hour
 - once the pair is locked out, the login is answered with the django-axes lockout
   response (HTTP 429) instead of the form, so the password is never checked, even
   when it is the right one
+- a blocked retry does not move the expiry forward; the lockout always ends one
+  hour after the last counted failure
 - a successful login clears the failures counted for that pair
-- every failure is stored in the database and logged on the `axes` logger
+- every failure and lockout is logged on the `axes` logger
 
-The key is the username **and** the client address together, so a lockout costs one
-visitor that one account and nothing else: the same person signing in from another
-address, and every other account, still gets the login form. The address is the one
-the proxy reports in `X-Forwarded-For`: the server trusts that header from
-`STRONG_TRUSTED_PROXY`, keeps the hop that proxy added, and django-axes reads it
-first through `AXES_IPWARE_META_PRECEDENCE_ORDER`, with `REMOTE_ADDR` as the
-fallback. Naming the proxy therefore uses the proxy's own report and ignores a
-value the client sets; with `*`, any client that can reach the port directly can
-choose the address it is counted against, which lets a guesser spread attempts over
-invented addresses but never reaches another account — that is why
-`STRONG_TRUSTED_PROXY` should name the proxy rather than stay `*` (see the wildcard
-warning above). The counters live in SQLite with the rest of the data, survive a
-restart, and expire after the one-hour cooloff.
+The key is the username **and** the connection address together, so a lockout costs
+one visitor that one account and nothing else: the same person signing in from
+another address, and every other account, still gets the login form. The address is
+the one the connection came from, never a header the caller chose: in production
+the server trusts `X-Forwarded-For` only from `STRONG_TRUSTED_PROXY` and rewrites
+the connection address from the hop that proxy added, and with `STRONG_TRUSTED_PROXY`
+set to `*` any client that can reach the port directly can pick the address it is
+counted against — which lets a guesser spread attempts over invented addresses but
+never reaches another account, and is why `STRONG_TRUSTED_PROXY` should name the
+proxy rather than stay `*` (see the wildcard warning above). The counters live in
+SQLite with the rest of the data, survive a restart, and expire after the one-hour
+cooloff.
 
 Proxy-side limiting is then an optional extra layer, useful for throwing away
 obvious junk before it reaches the app. For nginx:

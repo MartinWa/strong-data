@@ -12,6 +12,7 @@ from tools.check_no_private_data import (
     candidate_files,
     content_violations,
     find_violations,
+    index_content_violations,
     main,
     untracked_files,
 )
@@ -396,17 +397,39 @@ def test_content_scan_allows_jpeg_without_exif(tmp_path):
     assert content_violations([str(sample)]) == []
 
 
-@pytest.mark.parametrize("name", ["oversized.png", "oversized.jpg"])
-def test_content_scan_skips_oversized_images_before_reading_them(tmp_path, monkeypatch, name):
-    sample = tmp_path / name
-    sample.write_bytes(b"\x00" * (MAX_SCAN_BYTES + 1))
+def _oversized_png_bytes() -> bytes:
+    def chunk(chunk_type: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(chunk_type + payload) & 0xFFFFFFFF
+        return len(payload).to_bytes(4, "big") + chunk_type + payload + crc.to_bytes(4, "big")
 
-    def refuse(self):
-        raise AssertionError("oversized image was read")
+    body = chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+    body += chunk(b"IDAT", b"\x00" * MAX_SCAN_BYTES)
+    body += chunk(b"tEXt", b"Comment\x00hello")
+    return b"\x89PNG\r\n\x1a\n" + body + chunk(b"IEND", b"")
 
-    monkeypatch.setattr(Path, "read_bytes", refuse)
 
-    assert content_violations([str(sample)]) == []
+def test_content_scan_finds_png_metadata_past_the_size_cutoff(tmp_path):
+    sample = tmp_path / "screenshot.png"
+    sample.write_bytes(_oversized_png_bytes())
+
+    assert sample.stat().st_size > MAX_SCAN_BYTES
+    assert content_violations([str(sample)]) == [f"{sample}: PNG tEXt metadata chunk"]
+
+
+def test_content_scan_finds_jpeg_metadata_past_the_size_cutoff(tmp_path):
+    sample = tmp_path / "screenshot.jpg"
+    sample.write_bytes(b"\xff\xd8" + b"\x00" * (MAX_SCAN_BYTES + 3) + b"Exif\x00\x00" + b"\xff\xd9")
+
+    assert sample.stat().st_size > MAX_SCAN_BYTES
+    assert content_violations([str(sample)]) == [f"{sample}: JPEG Exif metadata"]
+
+
+def test_content_scan_flags_fine_grained_github_tokens(tmp_path):
+    sample = tmp_path / "notes.md"
+    token = "github" + "_pat_" + "11ABCDEFG0123456789_" + "zyxwvutsrqponmlkjihgfedc"
+    sample.write_text(f"token {token}\n", encoding="utf-8")
+
+    assert content_violations([str(sample)]) == [f"{sample}:1: GitHub token"]
 
 
 def test_content_scan_reads_the_head_and_tail_of_large_files(tmp_path):
@@ -426,31 +449,35 @@ def test_content_scan_reads_the_head_and_tail_of_large_files(tmp_path):
 
 
 def test_repository_content_is_clean():
-    assert content_violations(candidate_files()) == []
+    files = candidate_files()
+
+    assert index_content_violations(files) == []
+    assert content_violations(files) == []
 
 
 def test_repository_tracks_no_private_data_files():
     assert find_violations(candidate_files()) == []
 
 
+def git_environment():
+    return {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+
+
+def git_command(path, *arguments):
+    return subprocess.run(  # noqa: S603
+        ["git", *arguments],  # noqa: S607
+        cwd=path,
+        env=git_environment(),
+        check=True,
+        capture_output=True,
+    )
+
+
 def staging_repository(path):
     (path / ".gitignore").write_text("planning/\n", encoding="utf-8")
     (path / "tracked.txt").write_text("synthetic tracked file\n", encoding="utf-8")
-    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
-    subprocess.run(
-        ["git", "init", "-q"],  # noqa: S607
-        cwd=path,
-        env=env,
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["git", "add", ".gitignore", "tracked.txt"],  # noqa: S607
-        cwd=path,
-        env=env,
-        check=True,
-        capture_output=True,
-    )
+    git_command(path, "init", "-q")
+    git_command(path, "add", ".gitignore", "tracked.txt")
 
 
 def test_untracked_mode_lists_only_files_git_would_add(tmp_path, monkeypatch):
@@ -499,6 +526,37 @@ def test_scanner_fails_outside_a_git_work_tree(tmp_path, monkeypatch, capsys):
     assert main([]) == 2
     assert main(["--untracked"]) == 2
     assert "not a git working tree" in capsys.readouterr().err
+
+
+def test_tracked_content_is_read_from_the_index(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    email = "real.person" + "@" + "corp.example"
+    notes = tmp_path / "notes.md"
+    notes.write_text(f"contact {email}\n", encoding="utf-8")
+    git_command(tmp_path, "add", "notes.md")
+    notes.write_text("contact nobody\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert content_violations(["notes.md"]) == []
+    assert main([]) == 1
+    assert "notes.md:1: email address" in capsys.readouterr().out
+
+
+def test_untracked_scan_never_follows_a_symlink(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    email = "real.person" + "@" + "corp.example"
+    (tmp_path / "private.txt").write_text(f"contact {email}\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("planning/\nprivate.txt\n", encoding="utf-8")
+    try:
+        (tmp_path / "innocent.md").symlink_to("private.txt")
+    except OSError, NotImplementedError:
+        pytest.skip("this platform does not allow creating symlinks")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["--untracked"]) == 1
+    output = capsys.readouterr().out
+    assert "innocent.md: symlink, not inspected" in output
+    assert "email address" not in output
 
 
 def test_scanner_fails_cleanly_without_git(monkeypatch, capsys):

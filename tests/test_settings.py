@@ -290,11 +290,16 @@ def test_shipped_settings_block_repeated_login_failures():
     assert shipped_settings.AXES_LOCKOUT_PARAMETERS == [["username", "ip_address"]]
     assert shipped_settings.AXES_COOLOFF_TIME == 1
     assert shipped_settings.AXES_RESET_ON_SUCCESS is True
-    assert shipped_settings.AXES_ENABLE_ACCESS_FAILURE_LOG is True
-    assert shipped_settings.AXES_IPWARE_META_PRECEDENCE_ORDER == (
-        "HTTP_X_FORWARDED_FOR",
-        "REMOTE_ADDR",
-    )
+    assert shipped_settings.AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT is False
+    assert shipped_settings.AXES_ENABLE_ACCESS_FAILURE_LOG is False
+    assert not hasattr(shipped_settings, "AXES_IPWARE_META_PRECEDENCE_ORDER")
+
+
+def test_shipped_settings_take_the_sqlite_write_lock_up_front():
+    options = shipped_settings.DATABASES["default"]["OPTIONS"]
+
+    assert options["transaction_mode"] == "IMMEDIATE"
+    assert options["timeout"] == 20
 
 
 def test_shipped_settings_install_axes_where_django_finds_it():
