@@ -26,11 +26,11 @@ Container-based verification (matches CI's Linux environment). The development
 stack builds the `development` target and runs every check inside it:
 
 ```sh
-docker compose -f compose.development.yaml build web
-docker compose -f compose.development.yaml run --rm web ruff check .
-docker compose -f compose.development.yaml run --rm web ruff format --check .
-docker compose -f compose.development.yaml run --rm web pytest -q
-docker compose -f compose.development.yaml run --rm web python tools/check_no_private_data.py
+docker compose -f compose.development.yaml build strong-data
+docker compose -f compose.development.yaml run --rm strong-data ruff check .
+docker compose -f compose.development.yaml run --rm strong-data ruff format --check .
+docker compose -f compose.development.yaml run --rm strong-data pytest -q
+docker compose -f compose.development.yaml run --rm strong-data python tools/check_no_private_data.py
 docker compose -f compose.development.yaml down
 ```
 

@@ -57,26 +57,26 @@ jobs:
           github-token: ""
       - name: Lint and check formatting
         run: |
-          docker compose -f compose.development.yaml run --rm web ruff check .
-          docker compose -f compose.development.yaml run --rm web ruff format --check .
+          docker compose -f compose.development.yaml run --rm strong-data ruff check .
+          docker compose -f compose.development.yaml run --rm strong-data ruff format --check .
       - name: Check Django and migration drift
         run: |
-          docker compose -f compose.development.yaml run --rm web python manage.py check --database default
-          docker compose -f compose.development.yaml run --rm web python manage.py makemigrations --check --dry-run
+          docker compose -f compose.development.yaml run --rm strong-data python manage.py check --database default
+          docker compose -f compose.development.yaml run --rm strong-data python manage.py makemigrations --check --dry-run
       - name: Check repository hygiene
-        run: docker compose -f compose.development.yaml run --rm web python tools/check_no_private_data.py
+        run: docker compose -f compose.development.yaml run --rm strong-data python tools/check_no_private_data.py
       - name: Check the clean development startup path
         run: |
-          docker compose -f compose.development.yaml up -d --no-build web
+          docker compose -f compose.development.yaml up -d --no-build strong-data
           attempts=60
-          until docker compose -f compose.development.yaml exec -T web python tools/healthcheck.py; do
+          until docker compose -f compose.development.yaml exec -T strong-data python tools/healthcheck.py; do
             attempts=$((attempts - 1))
             test "$attempts" -gt 0
             sleep 1
           done
-          docker compose -f compose.development.yaml exec -T web python manage.py migrate --check
+          docker compose -f compose.development.yaml exec -T strong-data python manage.py migrate --check
       - name: Run application tests
-        run: docker compose -f compose.development.yaml run --rm web pytest -q
+        run: docker compose -f compose.development.yaml run --rm strong-data pytest -q
       - name: Validate compose files
         run: |
           docker compose config -q

@@ -17,7 +17,7 @@ app. Because the database lives on a host directory, the copy appears on the hos
 directly:
 
 ```sh
-docker compose exec -T web python -c "import sqlite3; s = sqlite3.connect('/app/data/strong.sqlite3'); d = sqlite3.connect('/app/data/backup.sqlite3'); s.backup(d); d.close(); s.close()"
+docker compose exec -T strong-data python -c "import sqlite3; s = sqlite3.connect('/app/data/strong.sqlite3'); d = sqlite3.connect('/app/data/backup.sqlite3'); s.backup(d); d.close(); s.close()"
 mv data/backup.sqlite3 ./strong-data-$(date +%F).sqlite3
 ```
 
@@ -28,9 +28,9 @@ torn. If you must take a filesystem-level snapshot instead, stop the container
 first:
 
 ```sh
-docker compose stop web
+docker compose stop strong-data
 cp -a data ./strong-data-$(date +%F)
-docker compose start web
+docker compose start strong-data
 ```
 
 ## Verify a backup
@@ -64,11 +64,11 @@ are present.
 Restoring replaces the live database. Take a current backup first.
 
 ```sh
-docker compose stop web
+docker compose stop strong-data
 sudo cp ./strong-data-2026-01-05.sqlite3 data/strong.sqlite3
 sudo chown 1000:1000 data/strong.sqlite3
 sudo rm -f data/strong.sqlite3-wal data/strong.sqlite3-shm
-docker compose start web
+docker compose start strong-data
 ```
 
 Replace `1000:1000` with your `PUID` and `PGID`. The `chown` matters because the
@@ -80,8 +80,8 @@ The server applies migrations to the restored database automatically on start.
 Confirm the restore succeeded:
 
 ```sh
-docker compose exec -T web python manage.py check
-docker compose exec -T web python tools/healthcheck.py
+docker compose exec -T strong-data python manage.py check
+docker compose exec -T strong-data python tools/healthcheck.py
 ```
 
 Then log in and verify your sessions, muscle-group corrections and tokens. If
