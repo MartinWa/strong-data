@@ -1,3 +1,4 @@
+import io
 import os
 import re
 import struct
@@ -9,10 +10,13 @@ import pytest
 
 from tools.check_no_private_data import (
     MAX_SCAN_BYTES,
+    BlobReader,
+    GitBlobs,
+    GitUnavailable,
     candidate_files,
     content_violations,
     find_violations,
-    index_content_violations,
+    index_scan,
     main,
     untracked_files,
 )
@@ -449,10 +453,11 @@ def test_content_scan_reads_the_head_and_tail_of_large_files(tmp_path):
 
 
 def test_repository_content_is_clean():
-    files = candidate_files()
+    violations, findings = index_scan()
 
-    assert index_content_violations(files) == []
-    assert content_violations(files) == []
+    assert violations == []
+    assert findings == []
+    assert content_violations(candidate_files()) == []
 
 
 def test_repository_tracks_no_private_data_files():
@@ -575,6 +580,95 @@ def test_ignore_files_exclude_the_private_directories():
         lines = (REPO_ROOT / ignore_file).read_text(encoding="utf-8").splitlines()
         assert "planning/" in lines
         assert "reference/" in lines
+
+
+def add_index_symlink(path, name, target):
+    oid = subprocess.run(
+        ["git", "hash-object", "-w", "--stdin"],  # noqa: S603, S607
+        input=target.encode(),
+        cwd=path,
+        env=git_environment(),
+        check=True,
+        capture_output=True,
+    ).stdout.decode()
+    git_command(path, "update-index", "--add", "--cacheinfo", f"120000,{oid.strip()},{name}")
+
+
+def test_index_symlink_is_reported_even_for_an_exempt_path(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    add_index_symlink(tmp_path, ".env.example", "private.txt")
+    (tmp_path / "private.txt").write_text("contact nobody\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main([]) == 1
+    output = capsys.readouterr().out
+    assert ".env.example: symbolic link not inspected" in output
+    assert "Tracked private-data files found" not in output
+
+
+def test_working_copy_of_a_tracked_file_is_scanned_when_it_differs(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    email = "real.person" + "@" + "corp.example"
+    (tmp_path / "tracked.txt").write_text(f"contact {email}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main([]) == 1
+    assert "tracked.txt:1: email address" in capsys.readouterr().out
+
+
+def test_long_single_line_is_reported_instead_of_skipped(tmp_path):
+    sample = tmp_path / "minified.js"
+    sample.write_text(
+        "a" * (MAX_SCAN_BYTES + 1) + "\ncontact real.person" + "@" + "corp.example\n",
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == [
+        f"{sample}:1: content too long to scan",
+        f"{sample}:2: email address",
+    ]
+
+
+def test_blob_reader_accepts_a_complete_object():
+    reader = BlobReader(io.BytesIO(), io.BytesIO(b"abc123 blob 2\nhi\n"))
+
+    stream = reader.request("abc123")
+
+    assert stream is not None
+    assert stream.read() == b"hi"
+    reader.finish(stream)
+
+
+def test_blob_reader_rejects_a_truncated_object():
+    reader = BlobReader(io.BytesIO(), io.BytesIO(b"abc123 blob 5\n12"))
+
+    stream = reader.request("abc123")
+
+    assert stream is not None
+    with pytest.raises(GitUnavailable):
+        reader.finish(stream)
+
+
+class FakeGitProcess:
+    def __init__(self, payload, returncode, error):
+        self.stdin = io.BytesIO()
+        self.stdout = io.BytesIO(payload)
+        self.stderr = io.BytesIO(error)
+        self.returncode = returncode
+
+    def wait(self):
+        return self.returncode
+
+
+def test_git_blobs_fails_when_git_exits_non_zero(monkeypatch):
+    monkeypatch.setattr(
+        "tools.check_no_private_data.subprocess.Popen",
+        lambda *args, **kwargs: FakeGitProcess(b"", 1, b"fatal: cannot read objects\n"),
+    )
+    blobs = GitBlobs()
+
+    with pytest.raises(GitUnavailable):
+        blobs.close()
 
 
 def test_release_script_rejects_leading_zeros_in_stable_tags():

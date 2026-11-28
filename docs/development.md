@@ -35,20 +35,22 @@ uv run ruff format --check .
 uv run python tools/check_no_private_data.py
 ```
 
-The hygiene guard reads tracked content from the index — what a commit would
-contain, not the working copy — and fails on private file names (databases, CSV
-exports, PDF documents, archives, anything under `planning/` or `reference/`), on
-private content (key blocks, tokens, e-mail addresses, absolute host paths) and on
-image metadata. Files are streamed in blocks, so a screenshot larger than the scan
-budget is still inspected, and an untracked symlink is reported instead of being
-followed. `uv run python tools/check_no_private_data.py --untracked` runs the name
-and content checks over the working copies git would add, so a stray export is
-caught before it is committed. Ignored paths stay outside that scan — `planning/`,
-`reference/` and every other `.gitignore` entry — which is exactly why they must
-never be force-added with `git add -f`. Both modes need a git checkout: outside a
-working tree, or with no `git` on the machine, the guard stops with a
-`Hygiene check cannot run` message and exit code 2 rather than guessing which files
-to read.
+The hygiene guard reads tracked blobs from the object database by object id — what a
+commit would contain, not the working copy — and also scans a tracked file's working
+copy when git reports it as changed, so a secret added but not yet staged is still
+caught. It fails on private file names (databases, CSV exports, PDF documents,
+archives, anything under `planning/` or `reference/`), on private content (key
+blocks, tokens, e-mail addresses, absolute host paths) and on image metadata.
+Content is streamed in blocks, so a screenshot larger than the scan budget is still
+inspected and an over-long single line is reported instead of truncating the rest,
+and a symbolic link is reported without ever being opened.
+`uv run python tools/check_no_private_data.py --untracked` runs the name and content
+checks over the working copies git would add, so a stray export is caught before it
+is committed. Ignored paths stay outside that scan — `planning/`, `reference/` and
+every other `.gitignore` entry — which is exactly why they must never be force-added
+with `git add -f`. Both modes need a git checkout: outside a working tree, or with
+no `git` on the machine, the guard stops with a `Hygiene check cannot run` message
+and exit code 2 rather than guessing which files to read.
 
 CI runs these in the Linux development container, plus the lockfile check, the
 dependency and image audits and the production-image check. Images that get

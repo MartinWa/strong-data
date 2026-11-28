@@ -2,11 +2,12 @@
 
 A line that legitimately needs to look like private data (for example a security
 contact address) can opt out of the content scan by carrying the marker
-``hygiene: allow``. Tracked file contents are read from the index, which is what a
-commit would contain; ``--untracked`` runs the same checks over the working copies
-git would add. The check needs a git working tree: outside one it stops with a
-message instead of guessing which files to read. Files are streamed, never loaded
-whole, so a large image is still inspected for metadata.
+``hygiene: allow``. Tracked blobs are read from the object database, by object id,
+which is what a commit would contain; working copies that differ from the index are
+scanned as well. ``--untracked`` runs the same checks over the files git would add.
+The check needs a git working tree: outside one it stops with a message instead of
+guessing which files to read. Symbolic links are reported and never opened, and
+content is streamed, so an incomplete read fails the check instead of passing it.
 """
 
 from __future__ import annotations
@@ -15,15 +16,12 @@ import argparse
 import re
 import subprocess
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
-
-class GitUnavailable(Exception):
-    """The scan cannot list files, so it must not pretend the tree is clean."""
-
-
+SYMLINK_MODE = "120000"
+ALLOWED_PATHS = frozenset({".env.example"})
 BAD_SUFFIXES = (
     ".7z",
     ".bak",
@@ -65,7 +63,9 @@ CONTENT_PATTERNS = (
     ),
     (
         "email address",
-        re.compile(r"[A-Za-z0-9._%+-]+@(?!example\.(?:com|org|net)\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+        re.compile(
+            r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?!example\.(?:com|org|net)\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+        ),
     ),
     (
         "absolute host path",
@@ -76,12 +76,18 @@ CONTENT_PATTERNS = (
 )
 
 
+class GitUnavailable(Exception):
+    """The scan cannot finish, so it must not pretend the tree is clean."""
+
+
 def is_violation(path: str) -> bool:
+    if path in ALLOWED_PATHS:
+        return False
     candidate = PurePosixPath(path)
     if any(part in BAD_DIRECTORIES for part in candidate.parts):
         return True
     name = candidate.name.lower()
-    if name.startswith(".env") and name != ".env.example":
+    if name.startswith(".env"):
         return True
     if ".db-" in name or ".sqlite-" in name or ".sqlite3-" in name:
         return True
@@ -130,15 +136,47 @@ def jpeg_metadata_findings(path: str, stream: BinaryIO) -> list[str]:
         overlap = window[-(len(JPEG_EXIF_MARKER) - 1) :]
 
 
-def read_text_sample(stream: BinaryIO) -> str:
-    head = stream.read(MAX_SCAN_BYTES)
-    tail = b""
+def line_findings(path: str, line_number: int, line: bytes) -> list[str]:
+    text = line.decode("utf-8", errors="ignore")
+    if ALLOW_MARKER in text:
+        return []
+    findings = []
+    for label, pattern in CONTENT_PATTERNS:
+        if pattern.search(text):
+            findings.append(f"{path}:{line_number}: {label}")
+    return findings
+
+
+def text_findings(path: str, stream: BinaryIO) -> list[str]:
+    findings = []
+    line_number = 1
+    pending = b""
+    over_long = False
     while True:
         block = stream.read(BLOCK_BYTES)
         if not block:
             break
-        tail = (tail + block)[-MAX_SCAN_BYTES:]
-    return (head + tail if tail else head).decode("utf-8", errors="ignore")
+        pending += block
+        while True:
+            newline = pending.find(b"\n")
+            if newline < 0:
+                break
+            line = pending[:newline]
+            pending = pending[newline + 1 :]
+            if over_long or len(line) > MAX_SCAN_BYTES:
+                findings.append(f"{path}:{line_number}: content too long to scan")
+            else:
+                findings.extend(line_findings(path, line_number, line))
+            over_long = False
+            line_number += 1
+        if len(pending) > MAX_SCAN_BYTES:
+            over_long = True
+            pending = b""
+    if over_long or len(pending) > MAX_SCAN_BYTES:
+        findings.append(f"{path}:{line_number}: content too long to scan")
+    elif pending:
+        findings.extend(line_findings(path, line_number, pending))
+    return findings
 
 
 def scan_stream(path: str, stream: BinaryIO) -> list[str]:
@@ -147,103 +185,114 @@ def scan_stream(path: str, stream: BinaryIO) -> list[str]:
         return png_metadata_findings(path, stream)
     if name.endswith((".jpg", ".jpeg")):
         return jpeg_metadata_findings(path, stream)
-    findings = []
-    for line_number, line in enumerate(read_text_sample(stream).splitlines(), start=1):
-        if ALLOW_MARKER in line:
-            continue
-        for label, pattern in CONTENT_PATTERNS:
-            if pattern.search(line):
-                findings.append(f"{path}:{line_number}: {label}")
-    return findings
+    return text_findings(path, stream)
+
+
+def working_copy_findings(path: str) -> list[str]:
+    candidate = Path(path)
+    if candidate.is_symlink():
+        return [f"{path}: symbolic link not inspected"]
+    try:
+        with candidate.open("rb") as stream:
+            return scan_stream(path, stream)
+    except OSError as error:
+        return [f"{path}: cannot be inspected ({error.strerror or error})"]
 
 
 def content_violations(paths: Iterable[str]) -> list[str]:
     findings = []
     for path in paths:
-        candidate = Path(path)
-        if candidate.is_symlink():
-            findings.append(f"{path}: symlink, not inspected")
-            continue
-        try:
-            with candidate.open("rb") as stream:
-                findings.extend(scan_stream(path, stream))
-        except OSError as error:
-            findings.append(f"{path}: cannot be inspected ({error.strerror or error})")
+        findings.extend(working_copy_findings(path))
     return findings
 
 
 class BlobStream:
-    """Read at most ``size`` bytes of one blob from a pipe, then stop."""
+    """Expose exactly ``size`` bytes of one object, then whatever is left is skipped."""
 
     def __init__(self, stream: BinaryIO, size: int) -> None:
         self._stream = stream
-        self._remaining = size
+        self.remaining = size
 
     def read(self, count: int = -1) -> bytes:
-        if self._remaining <= 0:
+        if self.remaining <= 0:
             return b""
-        if count < 0 or count > self._remaining:
-            count = self._remaining
+        if count < 0 or count > self.remaining:
+            count = self.remaining
         data = self._stream.read(count)
-        self._remaining -= len(data)
+        self.remaining -= len(data)
         return data
 
     def drain(self) -> None:
-        skip_bytes(self, self._remaining)
+        skip_bytes(self, self.remaining)
 
 
-def index_streams(paths: list[str]) -> Iterator[tuple[str, BlobStream | None]]:
-    newline = "\n"
-    query = "".join(f":{path}{newline}" for path in paths if newline not in path)
-    try:
-        process = subprocess.Popen(
-            ["git", "cat-file", "--batch"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-    except FileNotFoundError as error:
-        raise GitUnavailable(
-            "git is not installed, so the scan cannot read the indexed content."
-        ) from error
-    if process.stdin is None or process.stdout is None:
-        raise GitUnavailable("git cat-file could not be started.")
-    try:
-        process.stdin.write(query.encode())
-        process.stdin.close()
-        for path in paths:
-            if newline in path:
-                yield path, None
-                continue
-            header = process.stdout.readline()
-            if not header:
-                detail = process.stderr.read() if process.stderr else b""
-                raise GitUnavailable(
-                    f"git cat-file failed: {detail.decode(errors='replace').strip()}"
-                )
-            parts = header.split()
-            if len(parts) < 3:
-                yield path, None
-                continue
-            stream = BlobStream(process.stdout, int(parts[2]))
-            yield path, stream
-            stream.drain()
-            process.stdout.readline()
-    finally:
-        process.wait()
+class BlobReader:
+    """Request one object at a time and require every response to be complete."""
+
+    def __init__(self, stdin: BinaryIO, stdout: BinaryIO) -> None:
+        self._stdin = stdin
+        self._stdout = stdout
+
+    def request(self, oid: str) -> BlobStream | None:
+        try:
+            self._stdin.write(f"{oid}\n".encode())
+            self._stdin.flush()
+        except OSError as error:
+            raise GitUnavailable(f"git cat-file stopped accepting requests: {error}") from error
+        header = self._stdout.readline()
+        if not header:
+            raise GitUnavailable("git cat-file stopped before answering every request")
+        parts = header.split()
+        if len(parts) < 3:
+            return None
+        return BlobStream(self._stdout, int(parts[2]))
+
+    def finish(self, stream: BlobStream) -> None:
+        stream.drain()
+        if stream.remaining or self._stdout.readline() != b"\n":
+            raise GitUnavailable("git cat-file returned a truncated object")
 
 
-def index_content_violations(paths: list[str]) -> list[str]:
-    findings = []
-    for path, stream in index_streams(paths):
-        if stream is None:
-            findings.append(f"{path}: not in the index")
-            continue
-        findings.extend(scan_stream(path, stream))
-    return findings
+class GitBlobs:
+    def __init__(self) -> None:
+        try:
+            self._process = subprocess.Popen(
+                ["git", "cat-file", "--batch"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+        except FileNotFoundError as error:
+            raise GitUnavailable(
+                "git is not installed, so the scan cannot read the committed content."
+            ) from error
+        if self._process.stdin is None or self._process.stdout is None:
+            raise GitUnavailable("git cat-file could not be started.")
+        self._reader = BlobReader(self._process.stdin, self._process.stdout)
+
+    def request(self, oid: str) -> BlobStream | None:
+        return self._reader.request(oid)
+
+    def finish(self, stream: BlobStream) -> None:
+        self._reader.finish(stream)
+
+    def close(self) -> None:
+        if self._process.stdin is not None:
+            self._process.stdin.close()
+        if self._process.stdout is not None:
+            while self._process.stdout.read(BLOCK_BYTES):
+                pass
+        returncode = self._process.wait()
+        if returncode != 0:
+            detail = b""
+            if self._process.stderr is not None:
+                detail = self._process.stderr.read()
+            raise GitUnavailable(
+                f"git cat-file exited with {returncode}: {detail.decode(errors='replace').strip()}"
+            )
 
 
-def git_files(*arguments: str) -> list[str]:
+def git_bytes(*arguments: str) -> bytes:
     try:
         result = subprocess.run(["git", *arguments], capture_output=True, check=True)
     except FileNotFoundError as error:
@@ -253,16 +302,48 @@ def git_files(*arguments: str) -> list[str]:
     except subprocess.CalledProcessError as error:
         detail = error.stderr.decode(errors="replace").strip()
         raise GitUnavailable(f"git {arguments[0]} failed: {detail}") from error
-    return [entry.decode() for entry in result.stdout.split(b"\0") if entry]
+    return result.stdout
+
+
+def git_files(*arguments: str) -> list[str]:
+    return [entry.decode() for entry in git_bytes(*arguments).split(b"\0") if entry]
+
+
+def index_entries() -> list[tuple[str, str, str]]:
+    entries = []
+    for record in git_bytes("ls-files", "--stage", "-z").split(b"\0"):
+        if not record:
+            continue
+        meta, _, path = record.partition(b"\t")
+        mode, oid, _stage = meta.split()
+        entries.append((mode.decode(), oid.decode(), path.decode()))
+    return entries
 
 
 def tracked_files() -> list[str]:
-    return git_files("ls-files", "-z")
+    return [path for _mode, _oid, path in index_entries()]
 
 
-def candidate_files() -> list[str]:
+def dirty_tracked_files() -> list[str]:
+    records = [record for record in git_bytes("status", "--porcelain", "-z").split(b"\0") if record]
+    paths = []
+    index = 0
+    while index < len(records):
+        record = records[index].decode(errors="replace")
+        status, path = record[:2], record[3:]
+        index += 1
+        if status[0] in {"R", "C"} or status[1] in {"R", "C"}:
+            index += 1
+            continue
+        if "??" in status or "D" in status:
+            continue
+        paths.append(path)
+    return paths
+
+
+def require_work_tree() -> None:
     try:
-        result = subprocess.run(
+        inside = subprocess.run(
             ["git", "rev-parse", "--is-inside-work-tree"],
             capture_output=True,
             check=False,
@@ -271,16 +352,52 @@ def candidate_files() -> list[str]:
         raise GitUnavailable(
             "git is not installed, so the scan cannot list the files to check."
         ) from error
-    if result.returncode != 0 or result.stdout.strip() != b"true":
+    if inside.returncode != 0 or inside.stdout.strip() != b"true":
         raise GitUnavailable(
             "this is not a git working tree, so there are no files the scan can list. "
             "Run the check from a checkout of the repository."
         )
+
+
+def candidate_files() -> list[str]:
+    require_work_tree()
     return tracked_files()
 
 
 def untracked_files() -> list[str]:
-    return git_files("ls-files", "-z", "--others", "--exclude-standard")
+    return git_files("ls-files", "--others", "--exclude-standard", "-z")
+
+
+def index_scan() -> tuple[list[str], list[str]]:
+    require_work_tree()
+    entries = index_entries()
+    violations = find_violations(path for _mode, _oid, path in entries)
+    findings = [
+        f"{path}: symbolic link not inspected"
+        for mode, _oid, path in entries
+        if mode == SYMLINK_MODE
+    ]
+    links = {path for mode, _oid, path in entries if mode == SYMLINK_MODE}
+    blobs = GitBlobs()
+    try:
+        for _mode, oid, path in entries:
+            if path in links:
+                continue
+            stream = blobs.request(oid)
+            if stream is None:
+                raise GitUnavailable(f"{path} is not in the object database")
+            findings.extend(scan_stream(path, stream))
+            blobs.finish(stream)
+    finally:
+        blobs.close()
+    for path in dirty_tracked_files():
+        findings.extend(working_copy_findings(path))
+    return violations, findings
+
+
+def untracked_scan() -> tuple[list[str], list[str]]:
+    paths = untracked_files()
+    return find_violations(paths), content_violations(paths)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -297,21 +414,17 @@ def main(argv: list[str] | None = None) -> int:
 
     if arguments.untracked:
         scope = "untracked"
-        lister = untracked_files
-        scanner = content_violations
+        scan = untracked_scan
     else:
         scope = "tracked"
-        lister = candidate_files
-        scanner = index_content_violations
+        scan = index_scan
 
     try:
-        files = lister()
-        findings = scanner(files)
+        violations, findings = scan()
     except (GitUnavailable, OSError) as error:
         print(f"Hygiene check cannot run: {error}", file=sys.stderr)
         return 2
 
-    violations = find_violations(files)
     if violations:
         print(f"{scope.capitalize()} private-data files found:")
         for path in violations:

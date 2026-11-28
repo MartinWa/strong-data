@@ -250,14 +250,19 @@ and `Secure` set on both in production (`SESSION_COOKIE_SECURE` and
 app must be reached over HTTPS. `STRONG_DEBUG` turns `Secure` off, for plain-HTTP
 local work only.
 
-Failed logins and lockouts are logged, not stored per attempt: each one goes to the
-`axes` logger, which writes to the container's console and therefore to
-`docker compose logs web`, and the retention of that log is the container's own
-rotation. The app keeps no per-attempt table, so submitted usernames, addresses and
-user agents do not accumulate in SQLite or in backups; the only rows django-axes
-writes are the lockout counters, and they expire with the cooloff. Other Django
-records keep reaching that console as well: `LOGGING` configures a root logger at
-`INFO`, so `django.request` warnings are not lost.
+Failed logins and lockouts are logged and counted. Every failure goes to the `axes`
+logger, which writes to the container's console and therefore to
+`docker compose logs web`, and django-axes also keeps counter rows in SQLite: one
+`AccessAttempt` row per username, connection address and user agent, holding those
+three values plus the request path, the query string and the submitted form data
+after django-axes' own filtering. Those rows are not deleted when a lockout ends;
+they are removed the next time authentication activity finds them expired, one hour
+after their last counted failure. A backup taken while a lockout is active can
+therefore contain them. Nothing else is kept: `AXES_ENABLE_ACCESS_FAILURE_LOG` (a
+row per attempt) and `AXES_DISABLE_ACCESS_LOG` (a row per successful sign-in) are
+both off in this app. Other Django records keep reaching the console as well:
+`LOGGING` configures a root logger at `INFO`, so `django.request` warnings are not
+lost.
 
 ### Rate limiting
 
@@ -269,8 +274,8 @@ The app limits login attempts itself, on both unauthenticated entry points —
 - once the pair is locked out, the login is answered with the django-axes lockout
   response (HTTP 429) instead of the form, so the password is never checked, even
   when it is the right one
-- a blocked retry does not move the expiry forward; the lockout always ends one
-  hour after the last counted failure
+- a blocked retry does not restart the count: the lockout always runs from the last
+  counted failure
 - a successful login clears the failures counted for that pair
 - every failure and lockout is logged on the `axes` logger
 
@@ -284,8 +289,14 @@ set to `*` any client that can reach the port directly can pick the address it i
 counted against — which lets a guesser spread attempts over invented addresses but
 never reaches another account, and is why `STRONG_TRUSTED_PROXY` should name the
 proxy rather than stay `*` (see the wildcard warning above). The counters live in
-SQLite with the rest of the data, survive a restart, and expire after the one-hour
-cooloff.
+SQLite with the rest of the data and survive a restart.
+
+The window rolls rather than starting a fixed hour. Each counter row expires one
+hour after its own last counted failure, and the count is held per username,
+connection address and user agent, so a second browser on the same address is a
+separate row: an attempt stops counting as soon as it ages out. A lockout therefore
+lasts at most the cooloff and can end sooner, when the attempts that reached the
+limit expire, and a blocked retry never extends it.
 
 Proxy-side limiting is then an optional extra layer, useful for throwing away
 obvious junk before it reaches the app. For nginx:

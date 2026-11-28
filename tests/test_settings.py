@@ -292,6 +292,7 @@ def test_shipped_settings_block_repeated_login_failures():
     assert shipped_settings.AXES_RESET_ON_SUCCESS is True
     assert shipped_settings.AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT is False
     assert shipped_settings.AXES_ENABLE_ACCESS_FAILURE_LOG is False
+    assert shipped_settings.AXES_DISABLE_ACCESS_LOG is True
     assert not hasattr(shipped_settings, "AXES_IPWARE_META_PRECEDENCE_ORDER")
 
 
