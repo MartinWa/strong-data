@@ -46,6 +46,11 @@ ALLOW_MARKER = "hygiene: allow"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_METADATA_CHUNKS = frozenset({b"tEXt", b"iTXt", b"zTXt", b"eXIf"})
 JPEG_EXIF_MARKER = b"Exif\x00\x00"
+EXEMPT_EMAIL_DOMAINS = frozenset({"example.com", "example.org", "example.net"})
+EMAIL_CANDIDATE = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+")
+TRAILING_PUNCTUATION = ".,;:!?)]}\"'>"
+MAX_LOCAL_PART = 64
+MAX_DOMAIN = 255
 
 CONTENT_PATTERNS = (
     ("private key block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
@@ -59,12 +64,6 @@ CONTENT_PATTERNS = (
         "assigned secret",
         re.compile(
             r"(?i)\b(secret[_-]?key|api[_-]?key|token|password)\b\s*[:=]\s*[\"'][A-Za-z0-9_\-/+]{32,}[\"']"
-        ),
-    ),
-    (
-        "email address",
-        re.compile(
-            r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?!example\.(?:com|org|net)\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
         ),
     ),
     (
@@ -136,6 +135,29 @@ def jpeg_metadata_findings(path: str, stream: BinaryIO) -> list[str]:
         overlap = window[-(len(JPEG_EXIF_MARKER) - 1) :]
 
 
+def is_reportable_email(candidate: str) -> bool:
+    local, _, domain = candidate.partition("@")
+    domain = domain.strip(".")
+    if not local or not domain:
+        return False
+    if len(local) > MAX_LOCAL_PART or len(domain) > MAX_DOMAIN:
+        return False
+    if "." not in domain:
+        return False
+    tld = domain.rsplit(".", 1)[-1]
+    if len(tld) < 2 or not tld.isalpha():
+        return False
+    return domain.lower() not in EXEMPT_EMAIL_DOMAINS
+
+
+def has_reportable_email(text: str) -> bool:
+    for match in EMAIL_CANDIDATE.finditer(text):
+        candidate = match.group(0).rstrip(TRAILING_PUNCTUATION)
+        if is_reportable_email(candidate):
+            return True
+    return False
+
+
 def line_findings(path: str, line_number: int, line: bytes) -> list[str]:
     text = line.decode("utf-8", errors="ignore")
     if ALLOW_MARKER in text:
@@ -144,6 +166,8 @@ def line_findings(path: str, line_number: int, line: bytes) -> list[str]:
     for label, pattern in CONTENT_PATTERNS:
         if pattern.search(text):
             findings.append(f"{path}:{line_number}: {label}")
+    if has_reportable_email(text):
+        findings.append(f"{path}:{line_number}: email address")
     return findings
 
 

@@ -260,14 +260,17 @@ they are removed the next time authentication activity finds them expired, one h
 after the row's most recent counted failure. A backup taken while a lockout is
 active can therefore contain them.
 
-Only those counter rows reach the database, and both optional axes tables are off:
+Those counter rows are the only authentication records Axes writes here, because
+both of its optional tables are switched off:
 `AXES_ENABLE_ACCESS_FAILURE_LOG = False` (no row per attempt) and
-`AXES_DISABLE_ACCESS_LOG = True` (no row per successful sign-in). The logs are a
-different matter: axes still emits a successful sign-in event at `INFO` and this app
-points the `axes` logger at the console, so sign-ins and lockouts are in the
-container log even though the database row is gone. Other Django records keep
-reaching the console as well: `LOGGING` configures a root logger at `INFO`, so
-`django.request` warnings are not lost.
+`AXES_DISABLE_ACCESS_LOG = True` (no row per successful sign-in). Django keeps its
+own authentication data regardless: the session row for every signed-in browser and
+each account's `last_login` timestamp. The logs are a different matter again: Axes
+still emits a successful sign-in event at `INFO` and this app points the `axes`
+logger at the console, so sign-ins and lockouts are in the container log even though
+the database row is gone. Other Django records keep reaching the console as well:
+`LOGGING` configures a root logger at `INFO`, so `django.request` warnings are not
+lost.
 
 ### Rate limiting
 

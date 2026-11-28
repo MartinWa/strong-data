@@ -318,6 +318,42 @@ def test_content_scan_allows_synthetic_examples(tmp_path):
     assert content_violations([str(sample)]) == []
 
 
+def test_content_scan_finds_an_address_that_ends_a_sentence(tmp_path):
+    address = "someone" + "@" + "corp.example"
+    quoted = "owner" + "@" + "corp.example"
+    sample = tmp_path / "notes.md"
+    sample.write_text(
+        f"mail me at {address}.\nor see ({address})\nquoted '{quoted}'!\nasked why? {quoted}?\n",
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == [
+        f"{sample}:1: email address",
+        f"{sample}:2: email address",
+        f"{sample}:3: email address",
+        f"{sample}:4: email address",
+    ]
+
+
+def test_content_scan_keeps_exempt_domains_unreported_after_trimming(tmp_path):
+    sample = tmp_path / "notes.md"
+    sample.write_text(
+        "question for user@example.com.\nor (user@example.org), or user@example.net;\n",
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == []
+
+
+def test_email_exemption_is_an_exact_domain_match(tmp_path):
+    reserved = "user" + "@" + "example.com"
+    near_miss = "user" + "@" + "example.company"
+    sample = tmp_path / "notes.md"
+    sample.write_text(f"reserved {reserved}\nnear miss {near_miss}\n", encoding="utf-8")
+
+    assert content_violations([str(sample)]) == [f"{sample}:2: email address"]
+
+
 def test_content_scan_honours_the_allow_marker(tmp_path):
     sample = tmp_path / "notes.md"
     email = "real.person" + "@" + "corp.example"
@@ -332,6 +368,24 @@ def test_content_scan_flags_assigned_secrets(tmp_path):
     sample.write_text(f'SECRET_KEY = "{long_value}"\n', encoding="utf-8")
 
     assert content_violations([str(sample)]) == [f"{sample}:1: assigned secret"]
+
+
+def test_a_placeholder_does_not_hide_a_second_assignment_on_the_same_line(tmp_path):
+    sample = tmp_path / "settings.py"
+    long_value = "Abcdefghijklmnopqrstuvwxyz" + "0123456"
+    sample.write_text(
+        f'SECRET_KEY = "changeme"  API_KEY = "{long_value}"\n',
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == [f"{sample}:1: assigned secret"]
+
+
+def test_a_placeholder_value_is_not_itself_reported(tmp_path):
+    sample = tmp_path / "settings.py"
+    sample.write_text('SECRET_KEY = "changeme"\n', encoding="utf-8")
+
+    assert content_violations([str(sample)]) == []
 
 
 def test_content_scan_allows_example_and_test_env_values(tmp_path):
