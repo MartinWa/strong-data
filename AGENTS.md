@@ -10,7 +10,10 @@ Instructions for automated agents working in this repository.
   contents, and never read `reference/strong_workouts.csv` except through the
   opt-in `STRONG_LOCAL_CSV` parity check described in `docs/development.md`.
 - Never commit CSV, database, backup, `.env`, token or other personal-data files.
-  All examples and fixtures must be wholly synthetic.
+  All examples and fixtures must be wholly synthetic. The hygiene guard enforces
+  this on the tracked tree; `python tools/check_no_private_data.py --untracked`
+  runs the same name and content checks over the files git would add. Ignored
+  paths stay outside that scan, so never force-add one with `git add -f`.
 - Use Django migrations, never hand-edited schemas.
 - No comments in code unless explicitly requested.
 

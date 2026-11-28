@@ -57,7 +57,7 @@ serve(
     host="0.0.0.0",
     port=PORT,
     trusted_proxy=TRUSTED_PROXY,
-    trusted_proxy_headers={"x-forwarded-proto"},
+    trusted_proxy_headers={"x-forwarded-proto", "x-forwarded-for"},
     clear_untrusted_proxy_headers=True,
     max_request_body_size=MAX_REQUEST_BODY_BYTES,
 )

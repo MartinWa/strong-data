@@ -1,13 +1,25 @@
+import io
+import os
 import re
 import struct
+import subprocess
+import time
 import zlib
 from pathlib import Path
 
+import pytest
+
 from tools.check_no_private_data import (
     MAX_SCAN_BYTES,
+    BlobReader,
+    GitBlobs,
+    GitUnavailable,
     candidate_files,
     content_violations,
     find_violations,
+    index_scan,
+    main,
+    untracked_files,
 )
 from tools.publish_release import version_number
 
@@ -41,6 +53,13 @@ def test_rejects_private_data_files():
         "reference/init.sql",
     ]
     assert find_violations(paths) == sorted(paths)
+
+
+def test_rejects_private_documents_by_name():
+    assert find_violations(["invoice.pdf", "docs/statement.PDF"]) == [
+        "docs/statement.PDF",
+        "invoice.pdf",
+    ]
 
 
 def test_rejects_sqlite_sidecar_files():
@@ -155,6 +174,32 @@ def test_release_checks_and_attests_each_platform():
     assert text.count("bash tools/check_release_image.sh") == 2
     assert "sbom-amd64.spdx.json" in text
     assert "sbom-arm64.spdx.json" in text
+
+
+def test_each_release_build_is_built_from_scratch():
+    text = (REPO_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    builds = text.split("uses: docker/build-push-action")[1:]
+
+    assert len(builds) == 2
+    for build in builds:
+        assert "no-cache: true" in build
+
+
+def test_ci_builds_the_production_image_without_a_layer_cache():
+    text = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    production = text[text.index("- name: Build production image without publishing") :]
+
+    assert "no-cache: true" in production
+
+
+def test_no_layer_cache_buster_is_left_behind():
+    paths = [REPO_ROOT / "Dockerfile", *sorted((REPO_ROOT / ".github/workflows").glob("*.yml"))]
+
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        assert "OS_PACKAGE_DATE" not in text, path.name
+        assert "os-package-date" not in text, path.name
+        assert "Date the OS package layer" not in text, path.name
 
 
 def test_contributor_agreement_allows_commercial_relicensing():
@@ -273,6 +318,42 @@ def test_content_scan_allows_synthetic_examples(tmp_path):
     assert content_violations([str(sample)]) == []
 
 
+def test_content_scan_finds_an_address_that_ends_a_sentence(tmp_path):
+    address = "someone" + "@" + "corp.example"
+    quoted = "owner" + "@" + "corp.example"
+    sample = tmp_path / "notes.md"
+    sample.write_text(
+        f"mail me at {address}.\nor see ({address})\nquoted '{quoted}'!\nasked why? {quoted}?\n",
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == [
+        f"{sample}:1: email address",
+        f"{sample}:2: email address",
+        f"{sample}:3: email address",
+        f"{sample}:4: email address",
+    ]
+
+
+def test_content_scan_keeps_exempt_domains_unreported_after_trimming(tmp_path):
+    sample = tmp_path / "notes.md"
+    sample.write_text(
+        "question for user@example.com.\nor (user@example.org), or user@example.net;\n",
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == []
+
+
+def test_email_exemption_is_an_exact_domain_match(tmp_path):
+    reserved = "user" + "@" + "example.com"
+    near_miss = "user" + "@" + "example.company"
+    sample = tmp_path / "notes.md"
+    sample.write_text(f"reserved {reserved}\nnear miss {near_miss}\n", encoding="utf-8")
+
+    assert content_violations([str(sample)]) == [f"{sample}:2: email address"]
+
+
 def test_content_scan_honours_the_allow_marker(tmp_path):
     sample = tmp_path / "notes.md"
     email = "real.person" + "@" + "corp.example"
@@ -287,6 +368,24 @@ def test_content_scan_flags_assigned_secrets(tmp_path):
     sample.write_text(f'SECRET_KEY = "{long_value}"\n', encoding="utf-8")
 
     assert content_violations([str(sample)]) == [f"{sample}:1: assigned secret"]
+
+
+def test_a_placeholder_does_not_hide_a_second_assignment_on_the_same_line(tmp_path):
+    sample = tmp_path / "settings.py"
+    long_value = "Abcdefghijklmnopqrstuvwxyz" + "0123456"
+    sample.write_text(
+        f'SECRET_KEY = "changeme"  API_KEY = "{long_value}"\n',
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == [f"{sample}:1: assigned secret"]
+
+
+def test_a_placeholder_value_is_not_itself_reported(tmp_path):
+    sample = tmp_path / "settings.py"
+    sample.write_text('SECRET_KEY = "changeme"\n', encoding="utf-8")
+
+    assert content_violations([str(sample)]) == []
 
 
 def test_content_scan_allows_example_and_test_env_values(tmp_path):
@@ -357,6 +456,41 @@ def test_content_scan_allows_jpeg_without_exif(tmp_path):
     assert content_violations([str(sample)]) == []
 
 
+def _oversized_png_bytes() -> bytes:
+    def chunk(chunk_type: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(chunk_type + payload) & 0xFFFFFFFF
+        return len(payload).to_bytes(4, "big") + chunk_type + payload + crc.to_bytes(4, "big")
+
+    body = chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+    body += chunk(b"IDAT", b"\x00" * MAX_SCAN_BYTES)
+    body += chunk(b"tEXt", b"Comment\x00hello")
+    return b"\x89PNG\r\n\x1a\n" + body + chunk(b"IEND", b"")
+
+
+def test_content_scan_finds_png_metadata_past_the_size_cutoff(tmp_path):
+    sample = tmp_path / "screenshot.png"
+    sample.write_bytes(_oversized_png_bytes())
+
+    assert sample.stat().st_size > MAX_SCAN_BYTES
+    assert content_violations([str(sample)]) == [f"{sample}: PNG tEXt metadata chunk"]
+
+
+def test_content_scan_finds_jpeg_metadata_past_the_size_cutoff(tmp_path):
+    sample = tmp_path / "screenshot.jpg"
+    sample.write_bytes(b"\xff\xd8" + b"\x00" * (MAX_SCAN_BYTES + 3) + b"Exif\x00\x00" + b"\xff\xd9")
+
+    assert sample.stat().st_size > MAX_SCAN_BYTES
+    assert content_violations([str(sample)]) == [f"{sample}: JPEG Exif metadata"]
+
+
+def test_content_scan_flags_fine_grained_github_tokens(tmp_path):
+    sample = tmp_path / "notes.md"
+    token = "github" + "_pat_" + "11ABCDEFG0123456789_" + "zyxwvutsrqponmlkjihgfedc"
+    sample.write_text(f"token {token}\n", encoding="utf-8")
+
+    assert content_violations([str(sample)]) == [f"{sample}:1: GitHub token"]
+
+
 def test_content_scan_reads_the_head_and_tail_of_large_files(tmp_path):
     email = "real.person" + "@" + "corp.example"
     filler = ("a" * 60 + "\n") * (MAX_SCAN_BYTES // 61 + 10)
@@ -374,6 +508,10 @@ def test_content_scan_reads_the_head_and_tail_of_large_files(tmp_path):
 
 
 def test_repository_content_is_clean():
+    violations, findings = index_scan()
+
+    assert violations == []
+    assert findings == []
     assert content_violations(candidate_files()) == []
 
 
@@ -381,11 +519,261 @@ def test_repository_tracks_no_private_data_files():
     assert find_violations(candidate_files()) == []
 
 
+def git_environment():
+    return {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+        "GIT_AUTHOR_NAME": "Synthetic Test",
+        "GIT_AUTHOR_EMAIL": "synthetic@example.com",
+        "GIT_AUTHOR_DATE": "2026-01-01T00:00:00 +0000",
+        "GIT_COMMITTER_NAME": "Synthetic Test",
+        "GIT_COMMITTER_EMAIL": "synthetic@example.com",
+        "GIT_COMMITTER_DATE": "2026-01-01T00:00:00 +0000",
+    }
+
+
+def git_command(path, *arguments):
+    return subprocess.run(  # noqa: S603
+        ["git", *arguments],  # noqa: S607
+        cwd=path,
+        env=git_environment(),
+        check=True,
+        capture_output=True,
+    )
+
+
+def staging_repository(path):
+    (path / ".gitignore").write_text("planning/\n", encoding="utf-8")
+    (path / "tracked.txt").write_text("synthetic tracked file\n", encoding="utf-8")
+    git_command(path, "init", "-q")
+    git_command(path, "add", ".gitignore", "tracked.txt")
+    git_command(path, "commit", "-q", "-m", "Synthetic initial commit")
+
+
+def test_untracked_mode_lists_only_files_git_would_add(tmp_path, monkeypatch):
+    staging_repository(tmp_path)
+    (tmp_path / "untracked.md").write_text("synthetic notes\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert untracked_files() == ["untracked.md"]
+    assert candidate_files() == [".gitignore", "tracked.txt"]
+
+
+def test_untracked_mode_flags_private_files_before_they_are_tracked(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    (tmp_path / "export.csv").write_text("Date,Workout Name\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["--untracked"]) == 1
+    assert "export.csv" in capsys.readouterr().out
+    assert main([]) == 0
+
+
+def test_untracked_mode_reuses_the_content_scan(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    email = "real.person" + "@" + "corp.example"
+    (tmp_path / "notes.md").write_text(f"contact {email}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["--untracked"]) == 1
+    assert "notes.md:1: email address" in capsys.readouterr().out
+
+
+def test_untracked_mode_leaves_ignored_private_directories_alone(tmp_path, monkeypatch):
+    staging_repository(tmp_path)
+    (tmp_path / "planning").mkdir()
+    (tmp_path / "planning" / "export.csv").write_text("synthetic\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert untracked_files() == []
+    assert main(["--untracked"]) == 0
+
+
+def test_scanner_fails_outside_a_git_work_tree(tmp_path, monkeypatch, capsys):
+    (tmp_path / "export.csv").write_text("Date,Workout Name\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main([]) == 2
+    assert main(["--untracked"]) == 2
+    assert "not a git working tree" in capsys.readouterr().err
+
+
+def test_tracked_content_is_read_from_the_index(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    email = "real.person" + "@" + "corp.example"
+    notes = tmp_path / "notes.md"
+    notes.write_text(f"contact {email}\n", encoding="utf-8")
+    git_command(tmp_path, "add", "notes.md")
+    notes.write_text("contact nobody\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert content_violations(["notes.md"]) == []
+    assert main([]) == 1
+    assert "notes.md:1: email address" in capsys.readouterr().out
+
+
+def test_untracked_scan_never_follows_a_symlink(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    email = "real.person" + "@" + "corp.example"
+    (tmp_path / "private.txt").write_text(f"contact {email}\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("planning/\nprivate.txt\n", encoding="utf-8")
+    try:
+        (tmp_path / "innocent.md").symlink_to("private.txt")
+    except OSError, NotImplementedError:
+        pytest.skip("this platform does not allow creating symlinks")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["--untracked"]) == 1
+    output = capsys.readouterr().out
+    assert "innocent.md: symbolic link not inspected" in output
+    assert "email address" not in output
+
+
+def test_scanner_fails_cleanly_without_git(monkeypatch, capsys):
+    def missing_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr("tools.check_no_private_data.subprocess.run", missing_git)
+
+    assert main([]) == 2
+    assert main(["--untracked"]) == 2
+    assert "git is not installed" in capsys.readouterr().err
+
+
 def test_ignore_files_exclude_the_private_directories():
     for ignore_file in (".gitignore", ".dockerignore"):
         lines = (REPO_ROOT / ignore_file).read_text(encoding="utf-8").splitlines()
         assert "planning/" in lines
         assert "reference/" in lines
+
+
+def add_index_symlink(path, name, target):
+    oid = subprocess.run(
+        ["git", "hash-object", "-w", "--stdin"],  # noqa: S603, S607
+        input=target.encode(),
+        cwd=path,
+        env=git_environment(),
+        check=True,
+        capture_output=True,
+    ).stdout.decode()
+    git_command(path, "update-index", "--add", "--cacheinfo", f"120000,{oid.strip()},{name}")
+
+
+def test_index_symlink_is_reported_even_for_an_exempt_path(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    add_index_symlink(tmp_path, ".env.example", "private.txt")
+    (tmp_path / "private.txt").write_text("contact nobody\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main([]) == 1
+    output = capsys.readouterr().out
+    assert ".env.example: symbolic link not inspected" in output
+    assert "Tracked private-data files found" not in output
+
+
+def test_working_copy_of_a_tracked_file_is_scanned_when_it_differs(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    email = "real.person" + "@" + "corp.example"
+    (tmp_path / "tracked.txt").write_text(f"contact {email}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main([]) == 1
+    assert "tracked.txt:1: email address" in capsys.readouterr().out
+
+
+def test_renamed_file_working_copy_is_still_scanned(tmp_path, monkeypatch, capsys):
+    staging_repository(tmp_path)
+    git_command(tmp_path, "mv", "tracked.txt", "renamed.txt")
+    email = "real.person" + "@" + "corp.example"
+    (tmp_path / "renamed.txt").write_text(f"contact {email}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert main([]) == 1
+    assert "renamed.txt:1: email address" in capsys.readouterr().out
+
+
+def test_assigned_secret_is_found_late_in_a_long_line(tmp_path):
+    value = "Abcdefghijklmnopqrstuvwxyz" + "0123456"
+    sample = tmp_path / "config.js"
+    sample.write_text("x" * (256 * 1024) + f' SECRET_KEY = "{value}"\n', encoding="utf-8")
+
+    assert content_violations([str(sample)]) == [f"{sample}:1: assigned secret"]
+
+
+def test_long_line_with_one_at_sign_scans_quickly(tmp_path, monkeypatch):
+    monkeypatch.setattr("tools.check_no_private_data.MAX_SCAN_BYTES", 4 * MAX_SCAN_BYTES)
+    sample = tmp_path / "minified.json"
+    sample.write_text("b" * MAX_SCAN_BYTES + "@" + "c" * MAX_SCAN_BYTES + "\n", encoding="utf-8")
+
+    started = time.monotonic()
+    findings = content_violations([str(sample)])
+
+    assert findings == []
+    assert time.monotonic() - started < 5
+
+
+def test_exempt_path_that_is_a_link_is_still_reported(tmp_path, monkeypatch):
+    link = tmp_path / ".env.example"
+    link.write_text("placeholder\n", encoding="utf-8")
+    monkeypatch.setattr(Path, "is_symlink", lambda self: True)
+
+    assert content_violations([str(link)]) == [f"{link}: symbolic link not inspected"]
+
+
+def test_long_single_line_is_reported_instead_of_skipped(tmp_path):
+    sample = tmp_path / "minified.js"
+    sample.write_text(
+        "a" * (MAX_SCAN_BYTES + 1) + "\ncontact real.person" + "@" + "corp.example\n",
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == [
+        f"{sample}:1: content too long to scan",
+        f"{sample}:2: email address",
+    ]
+
+
+def test_blob_reader_accepts_a_complete_object():
+    reader = BlobReader(io.BytesIO(), io.BytesIO(b"abc123 blob 2\nhi\n"))
+
+    stream = reader.request("abc123")
+
+    assert stream is not None
+    assert stream.read() == b"hi"
+    reader.finish(stream)
+
+
+def test_blob_reader_rejects_a_truncated_object():
+    reader = BlobReader(io.BytesIO(), io.BytesIO(b"abc123 blob 5\n12"))
+
+    stream = reader.request("abc123")
+
+    assert stream is not None
+    with pytest.raises(GitUnavailable):
+        reader.finish(stream)
+
+
+class FakeGitProcess:
+    def __init__(self, payload, returncode, error):
+        self.stdin = io.BytesIO()
+        self.stdout = io.BytesIO(payload)
+        self.stderr = io.BytesIO(error)
+        self.returncode = returncode
+
+    def wait(self):
+        return self.returncode
+
+
+def test_git_blobs_fails_when_git_exits_non_zero(monkeypatch):
+    monkeypatch.setattr(
+        "tools.check_no_private_data.subprocess.Popen",
+        lambda *args, **kwargs: FakeGitProcess(b"", 1, b"fatal: cannot read objects\n"),
+    )
+    blobs = GitBlobs()
+
+    with pytest.raises(GitUnavailable):
+        blobs.close()
 
 
 def test_release_script_rejects_leading_zeros_in_stable_tags():

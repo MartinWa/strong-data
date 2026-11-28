@@ -222,10 +222,92 @@ the proxy is wired. With `*` that header is ignored by the app, and if
 prints a loud warning on stderr: publish the port on `127.0.0.1` only, never on
 `0.0.0.0`.
 
+### Transport security
+
+TLS and HSTS are the proxy's job, not the app's. Terminate TLS at the proxy and
+send the HSTS header there, so it also covers whatever else that hostname serves.
+Caddy:
+
+```caddyfile
+workouts.example.com {
+    reverse_proxy web:8000
+    header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+}
+```
+
+nginx:
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+```
+
+The app never sends the header itself, so a proxy that does not add it leaves the
+deployment without HSTS. The cookies are the app's side: `SameSite=Lax` on both
+(Django's default), the session cookie `HttpOnly` (also Django's default), the CSRF
+cookie not `HttpOnly` (Django's default again, and the app does not override it),
+and `Secure` set on both in production (`SESSION_COOKIE_SECURE` and
+`CSRF_COOKIE_SECURE` in `strong_data/settings.py`, lines 73-74), which is why the
+app must be reached over HTTPS. `STRONG_DEBUG` turns `Secure` off, for plain-HTTP
+local work only.
+
+Failed logins and lockouts are logged and counted. Every failure goes to the `axes`
+logger, which writes to the container's console and therefore to
+`docker compose logs web`, and django-axes also keeps counter rows in SQLite: one
+`AccessAttempt` row per username, connection address and user agent, holding those
+three values plus the request path, the query string and the submitted form data
+after django-axes' own filtering. Those rows are not deleted when a lockout ends;
+they are removed the next time authentication activity finds them expired, one hour
+after the row's most recent counted failure. A backup taken while a lockout is
+active can therefore contain them.
+
+Those counter rows are the only authentication records Axes writes here, because
+both of its optional tables are switched off:
+`AXES_ENABLE_ACCESS_FAILURE_LOG = False` (no row per attempt) and
+`AXES_DISABLE_ACCESS_LOG = True` (no row per successful sign-in). Django keeps its
+own authentication data regardless: the session row for every signed-in browser and
+each account's `last_login` timestamp. The logs are a different matter again: Axes
+still emits a successful sign-in event at `INFO` and this app points the `axes`
+logger at the console, so sign-ins and lockouts are in the container log even though
+the database row is gone. Other Django records keep reaching the console as well:
+`LOGGING` configures a root logger at `INFO`, so `django.request` warnings are not
+lost.
+
 ### Rate limiting
 
-The app ships no rate limiter of its own, so put one on the two unauthenticated
-entry points in the reverse proxy — `/accounts/login/` and `/admin/`. For nginx:
+The app limits login attempts itself, on both unauthenticated entry points —
+`/accounts/login/` and `/admin/` — through django-axes:
+
+- five failed logins for one username from one connection address lock that pair
+  out for up to one hour
+- once the pair is locked out, the login is answered with the django-axes lockout
+  response (HTTP 429) instead of the form, so the password is never checked, even
+  when it is the right one
+- a blocked retry does not restart the count: the lockout always runs from the last
+  counted failure
+- a successful login clears the failures counted for that pair
+- every failure and lockout is logged on the `axes` logger
+
+The key is the username **and** the connection address together, so a lockout costs
+one visitor that one account and nothing else: the same person signing in from
+another address, and every other account, still gets the login form. The address is
+the one the connection came from, never a header the caller chose: in production
+the server trusts `X-Forwarded-For` only from `STRONG_TRUSTED_PROXY` and rewrites
+the connection address from the hop that proxy added, and with `STRONG_TRUSTED_PROXY`
+set to `*` any client that can reach the port directly can pick the address it is
+counted against — which lets a guesser spread attempts over invented addresses but
+never reaches another account, and is why `STRONG_TRUSTED_PROXY` should name the
+proxy rather than stay `*` (see the wildcard warning above). The counters live in
+SQLite with the rest of the data and survive a restart.
+
+The window rolls rather than starting a fixed hour, and expiry is per row rather
+than per failure. Each counted failure updates the timestamp of its username,
+address and user-agent row, and every failure recorded in that row ages out
+together, one hour after that row's most recent counted failure. A lockout therefore
+lasts up to the cooloff and can end sooner, when the row that reached the limit
+expires, and a blocked retry never extends it.
+
+Proxy-side limiting is then an optional extra layer, useful for throwing away
+obvious junk before it reaches the app. For nginx:
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=auth:10m rate=5r/m;
@@ -280,6 +362,14 @@ fresh container would not see. An installation that mounts a volume at
 `STRONG_PENDING_DIR` can run the command from any container instead.
 
 ## Auto-updates
+
+The release-status request is separate from page rendering: the footer asks
+`/release-status/` after the page has loaded, and that request is the only one that
+talks to GitHub. A cold request (nothing cached yet) may wait up to the upstream
+timeout before it answers. The result is held in the Django cache, which is
+per-process, so any future scheduled fetch has to store its result somewhere shared
+— the SQLite data volume — instead of that cache, or each process would keep its
+own copy and poll GitHub again.
 
 The image carries no updater and no Watchtower label, so nothing restarts the app
 behind your back. If you run Watchtower or Diun, opt this container in explicitly

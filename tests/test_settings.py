@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
+from strong_data import settings as shipped_settings
 from strong_data.settings import (
     DEFAULT_PENDING_SWEEP_SECONDS,
     DEVELOPMENT_SECRET_KEY,
@@ -281,3 +282,28 @@ def test_settings_import_fails_without_a_secret_in_production():
 
     assert result.returncode != 0
     assert b"STRONG_SECRET_KEY" in result.stderr
+
+
+def test_shipped_settings_block_repeated_login_failures():
+    assert shipped_settings.AXES_ENABLED is True
+    assert shipped_settings.AXES_FAILURE_LIMIT == 5
+    assert shipped_settings.AXES_LOCKOUT_PARAMETERS == [["username", "ip_address"]]
+    assert shipped_settings.AXES_COOLOFF_TIME == 1
+    assert shipped_settings.AXES_RESET_ON_SUCCESS is True
+    assert shipped_settings.AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT is False
+    assert shipped_settings.AXES_ENABLE_ACCESS_FAILURE_LOG is False
+    assert shipped_settings.AXES_DISABLE_ACCESS_LOG is True
+    assert not hasattr(shipped_settings, "AXES_IPWARE_META_PRECEDENCE_ORDER")
+
+
+def test_shipped_settings_take_the_sqlite_write_lock_up_front():
+    options = shipped_settings.DATABASES["default"]["OPTIONS"]
+
+    assert options["transaction_mode"] == "IMMEDIATE"
+    assert options["timeout"] == 20
+
+
+def test_shipped_settings_install_axes_where_django_finds_it():
+    assert "axes" in shipped_settings.INSTALLED_APPS
+    assert shipped_settings.MIDDLEWARE[-1] == "axes.middleware.AxesMiddleware"
+    assert shipped_settings.AUTHENTICATION_BACKENDS[0] == "axes.backends.AxesStandaloneBackend"
