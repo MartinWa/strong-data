@@ -73,7 +73,7 @@ deliberately not passed. Compose merges a `compose.override.yaml` next to
 
 ```yaml
 services:
-  web:
+  strong-data:
     environment:
       - STRONG_DEBUG
       - STRONG_PORT
@@ -94,7 +94,7 @@ sudo chown -R 1000:1000 data
 cp .env.example .env
 # edit .env: STRONG_SECRET_KEY, STRONG_ALLOWED_HOSTS, and STRONG_TIME_ZONE if you are not on UTC
 docker compose up -d
-docker compose logs -f web
+docker compose logs -f strong-data
 ```
 
 If the data directory is not writable, startup stops with an error that names the
@@ -124,7 +124,7 @@ Signup is disabled and there is no self-service password reset, so every account
 is created by an administrator. Create the first one once the stack is up:
 
 ```sh
-docker compose exec web python manage.py createsuperuser
+docker compose exec strong-data python manage.py createsuperuser
 ```
 
 It prompts for a username, e-mail and password. For a scripted setup, pass the
@@ -132,7 +132,7 @@ password in the environment and give the e-mail explicitly: `--noinput` needs a
 value for every required field, and an empty one is allowed.
 
 ```sh
-docker compose exec -e DJANGO_SUPERUSER_PASSWORD='<password>' web \
+docker compose exec -e DJANGO_SUPERUSER_PASSWORD='<password>' strong-data \
   python manage.py createsuperuser --noinput --username <name> --email ''
 ```
 
@@ -155,7 +155,7 @@ proxy-specific settings for either one.
 ### A proxy container on a shared Docker network (default)
 
 Compose creates a network named `strong-data`. Attach your proxy container to it and
-forward to `web:8000`:
+forward to `strong-data:8000`:
 
 ```sh
 docker network connect strong-data caddy
@@ -204,7 +204,7 @@ Caddy forwards `X-Forwarded-Proto` on its own, so this is enough for it:
 
 ```caddyfile
 workouts.example.com {
-    reverse_proxy web:8000
+    reverse_proxy strong-data:8000
 }
 ```
 
@@ -230,7 +230,7 @@ Caddy:
 
 ```caddyfile
 workouts.example.com {
-    reverse_proxy web:8000
+    reverse_proxy strong-data:8000
     header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 }
 ```
@@ -252,7 +252,7 @@ local work only.
 
 Failed logins and lockouts are logged and counted. Every failure goes to the `axes`
 logger, which writes to the container's console and therefore to
-`docker compose logs web`, and django-axes also keeps counter rows in SQLite: one
+`docker compose logs strong-data`, and django-axes also keeps counter rows in SQLite: one
 `AccessAttempt` row per username, connection address and user agent, holding those
 three values plus the request path, the query string and the submitted form data
 after django-axes' own filtering. Those rows are not deleted when a lockout ends;
@@ -354,7 +354,7 @@ The same sweep removes their files. To change the lifetime, pass
 Set `STRONG_PENDING_SWEEP_SECONDS=0` to disable the thread and sweep yourself:
 
 ```sh
-docker compose exec -T web python manage.py purge_pending [--ttl SECONDS]
+docker compose exec -T strong-data python manage.py purge_pending [--ttl SECONDS]
 ```
 
 Use `exec`, not `run`: pending files live in the container's `/tmp` tmpfs, which a
@@ -377,7 +377,7 @@ in your own override file:
 
 ```yaml
 services:
-  web:
+  strong-data:
     labels:
       - com.centurylinklabs.watchtower.enable=true
 ```

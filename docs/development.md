@@ -60,8 +60,8 @@ leaving fixes unapplied while the scan reports them. To reproduce CI's
 environment locally:
 
 ```sh
-docker compose -f compose.development.yaml build web
-docker compose -f compose.development.yaml run --rm web pytest -q
+docker compose -f compose.development.yaml build strong-data
+docker compose -f compose.development.yaml run --rm strong-data pytest -q
 docker compose -f compose.development.yaml down
 ```
 

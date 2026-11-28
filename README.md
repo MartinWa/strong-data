@@ -61,7 +61,7 @@ cp .env.example .env       # set STRONG_SECRET_KEY and STRONG_ALLOWED_HOSTS
 docker compose up -d
 ```
 
-Then attach your proxy to the `strong-data` network, forward it to `web:8000`,
+Then attach your proxy to the `strong-data` network, forward it to `strong-data:8000`,
 [create the first account](docs/deployment.md#accounts) and log in.
 [Deployment](docs/deployment.md) covers every variable, both proxy patterns,
 upgrades and backups.

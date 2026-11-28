@@ -1,6 +1,6 @@
 # Publish the app on loopback only, for a reverse proxy running on the host.
 services:
-  web:
+  strong-data:
     environment:
       # Passed in with the same 8000 fallback as the port mapping, so the
       # server can warn when STRONG_TRUSTED_PROXY=* is combined with a port

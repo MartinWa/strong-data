@@ -264,10 +264,10 @@ def test_restore_docs_stop_copy_rechown_and_start():
     text = (REPO_ROOT / "docs/backup-and-recovery.md").read_text(encoding="utf-8")
     restore = text[text.index("## Restore") :]
 
-    stop = restore.index("docker compose stop web")
+    stop = restore.index("docker compose stop strong-data")
     copy = restore.index("sudo cp ./strong-data-")
     chown = restore.index("sudo chown 1000:1000 data/strong.sqlite3")
-    start = restore.index("docker compose start web")
+    start = restore.index("docker compose start strong-data")
     assert stop < copy < chown < start
     assert "strong.sqlite3-wal" in restore
 
