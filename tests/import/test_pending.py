@@ -49,8 +49,8 @@ def test_saved_files_and_directory_are_private(pending_root):
     pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
 
     assert pending_root.stat().st_mode & 0o777 == 0o700
-    assert (pending_root / f"{IMPORT_ID}.csv").stat().st_mode & 0o777 == 0o600
-    assert (pending_root / f"{IMPORT_ID}.json").stat().st_mode & 0o777 == 0o600
+    assert (pending.staged_dir() / f"{IMPORT_ID}.csv").stat().st_mode & 0o777 == 0o600
+    assert (pending.staged_dir() / f"{IMPORT_ID}.json").stat().st_mode & 0o777 == 0o600
 
 
 @pytest.mark.parametrize(
@@ -73,14 +73,14 @@ def test_missing_files_load_as_none(pending_root):
 
 def test_corrupt_summary_loads_as_none(pending_root):
     pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
-    (pending_root / f"{IMPORT_ID}.json").write_text("{not json", encoding="utf-8")
+    (pending.staged_dir() / f"{IMPORT_ID}.json").write_text("{not json", encoding="utf-8")
 
     assert pending.load_summary(IMPORT_ID) is None
 
 
 def test_non_object_summary_loads_as_none(pending_root):
     pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
-    (pending_root / f"{IMPORT_ID}.json").write_text("5", encoding="utf-8")
+    (pending.staged_dir() / f"{IMPORT_ID}.json").write_text("5", encoding="utf-8")
 
     assert pending.load_summary(IMPORT_ID) is None
 
@@ -90,7 +90,8 @@ def test_discard_removes_both_files(pending_root):
 
     pending.discard(IMPORT_ID)
 
-    assert list(pending_root.iterdir()) == []
+    assert list(pending.staged_dir().iterdir()) == []
+    assert [path.name for path in pending_root.iterdir()] == ["staged"]
 
 
 def test_purge_stale_removes_only_expired_files(pending_root):
@@ -98,11 +99,11 @@ def test_purge_stale_removes_only_expired_files(pending_root):
     pending.save(OTHER_ID, SAMPLE, parse_workouts(SAMPLE))
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
     for suffix in ("csv", "json"):
-        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     assert pending.purge_stale() == 2
 
-    assert sorted(path.name for path in pending_root.iterdir()) == [
+    assert sorted(path.name for path in pending.staged_dir().iterdir()) == [
         f"{OTHER_ID}.csv",
         f"{OTHER_ID}.json",
     ]
@@ -123,13 +124,14 @@ def test_purge_stale_never_touches_files_the_app_did_not_create(pending_root):
         pending_root / "strong.sqlite3-shm",
         pending_root / "nightly.backup",
         pending_root / "notes.txt",
+        pending_root / "strong-workout-export.csv",
     ]
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
     for path in foreign:
         path.write_text("kept\n", encoding="utf-8")
         os.utime(path, (expired, expired))
     for suffix in ("csv", "json"):
-        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     assert pending.purge_stale() == 2
 
@@ -140,6 +142,8 @@ def test_purge_stale_never_touches_files_the_app_did_not_create(pending_root):
             "strong.sqlite3-shm",
             "nightly.backup",
             "notes.txt",
+            "strong-workout-export.csv",
+            "staged",
         ]
     )
 
@@ -164,7 +168,7 @@ def test_start_sweeper_purges_expired_files_on_a_timer(pending_root):
     pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
     for suffix in ("csv", "json"):
-        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     stop = threading.Event()
     thread = pending.start_sweeper(0.01, stop)
@@ -173,10 +177,10 @@ def test_start_sweeper_purges_expired_files_on_a_timer(pending_root):
         assert thread is not None
         assert thread.daemon is True
         deadline = time.monotonic() + 10
-        while time.monotonic() < deadline and list(pending_root.iterdir()):
+        while time.monotonic() < deadline and list(pending.staged_dir().iterdir()):
             time.sleep(0.02)
 
-        assert list(pending_root.iterdir()) == []
+        assert list(pending.staged_dir().iterdir()) == []
     finally:
         stop.set()
         thread.join(5)
@@ -206,13 +210,13 @@ def test_purge_pending_command_removes_expired_files_and_reports_them(pending_ro
     pending.save(OTHER_ID, SAMPLE, parse_workouts(SAMPLE))
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
     for suffix in ("csv", "json"):
-        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     stdout = StringIO()
     call_command("purge_pending", stdout=stdout)
 
     assert stdout.getvalue().strip() == "Removed 2 stale pending files."
-    assert sorted(path.name for path in pending_root.iterdir()) == [
+    assert sorted(path.name for path in pending.staged_dir().iterdir()) == [
         f"{OTHER_ID}.csv",
         f"{OTHER_ID}.json",
     ]
@@ -225,7 +229,7 @@ def test_purge_pending_command_honours_a_shorter_ttl(pending_root):
     call_command("purge_pending", "--ttl", "0", stdout=stdout)
 
     assert stdout.getvalue().strip() == "Removed 2 stale pending files."
-    assert list(pending_root.iterdir()) == []
+    assert list(pending.staged_dir().iterdir()) == []
 
 
 def test_purge_pending_command_reports_an_empty_directory(pending_root):
@@ -421,7 +425,7 @@ def test_purge_stale_keeps_fresh_undo_stashes_while_expiring_pending_files(pendi
     pending.save_stash(OTHER_ID, {"sets": []})
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
     for suffix in ("csv", "json"):
-        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     assert pending.purge_stale() == 2
 

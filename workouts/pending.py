@@ -20,6 +20,7 @@ WARNING_ROW_LIMIT = 20
 PREVIEW_SESSION_LIMIT = 200
 IMPORT_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{16,64}")
 STAGED_SUFFIXES = frozenset({".csv", ".json"})
+STAGED_SUBDIR = "staged"
 ROW_WARNING_PATTERN = re.compile(r"Row (\d+): (.+)")
 
 
@@ -30,19 +31,27 @@ def pending_dir() -> Path:
     return Path(tempfile.gettempdir()) / "strong-data-pending"
 
 
-def _ensure_dir() -> Path:
-    base = pending_dir()
-    if not base.exists():
-        base.mkdir(parents=True, exist_ok=True, mode=0o700)
+def _make_private(directory: Path) -> Path:
+    if not directory.exists():
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         with contextlib.suppress(OSError):
-            base.chmod(0o700)
-    return base
+            directory.chmod(0o700)
+    return directory
+
+
+def staged_dir() -> Path:
+    return pending_dir() / STAGED_SUBDIR
+
+
+def _ensure_dir() -> Path:
+    _make_private(pending_dir())
+    return _make_private(staged_dir())
 
 
 def _paths(import_id: str) -> tuple[Path, Path] | None:
     if not IMPORT_ID_PATTERN.fullmatch(import_id):
         return None
-    base = pending_dir()
+    base = staged_dir()
     return base / f"{import_id}.csv", base / f"{import_id}.json"
 
 
@@ -155,9 +164,9 @@ def purge_stale(
     ttl_seconds: int = PENDING_TTL_SECONDS, undo_ttl_seconds: int = UNDO_TTL_SECONDS
 ) -> int:
     try:
-        entries = list(pending_dir().iterdir())
+        entries = list(staged_dir().iterdir())
     except OSError:
-        return 0
+        entries = []
     removed = _purge_files(entries, time.time() - ttl_seconds)
     try:
         undo_entries = list(undo_dir().iterdir())

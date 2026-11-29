@@ -372,16 +372,16 @@ def compare_import(user, parsed: ParsedWorkouts) -> dict:
             continue
         new_sets += 1
     duration_changes = []
+    duration_change_total = 0
     for session, _sets, key in file_sessions:
         stored = stored_sessions.get(key)
         if stored is None or session.duration_min is None:
             continue
         stored_duration = stored["duration_min"]
-        if (
-            stored_duration is not None
-            and session.duration_min > stored_duration
-            and len(duration_changes) < CONFLICT_SAMPLE_LIMIT
-        ):
+        if stored_duration is not None and session.duration_min <= stored_duration:
+            continue
+        duration_change_total += 1
+        if len(duration_changes) < CONFLICT_SAMPLE_LIMIT:
             duration_changes.append(
                 {
                     "session_date": key[0],
@@ -406,6 +406,7 @@ def compare_import(user, parsed: ParsedWorkouts) -> dict:
         ),
         "conflicts": conflicts,
         "duration_changes": duration_changes,
+        "duration_change_total": duration_change_total,
     }
 
 

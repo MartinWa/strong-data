@@ -453,3 +453,36 @@ def test_every_drop_on_the_dropzone_takes_the_shared_path():
         assert "event.preventDefault()" in body
 
     assert "drop(event.dataTransfer.files)" in dropped
+
+
+@pytest.mark.django_db
+def test_preview_offers_a_duration_when_none_was_stored(client):
+    user = signed_in(client)
+    import_workouts_csv(
+        user, HEADER + "2026-01-05 09:00:00,Push Day,,Bench Press (Barbell),1,80,5,0,0,8\n"
+    )
+
+    upload(client, HEADER + "2026-01-05 09:00:00,Push Day,54m,Bench Press (Barbell),1,80,5,0,0,8\n")
+    content = client.get(reverse("preview")).content.decode()
+
+    assert "2026-01-05 Push Day: no duration stored, 54 min in this file" in content
+
+
+@pytest.mark.django_db
+def test_preview_labels_a_capped_duration_list_with_the_full_total(client):
+    user = signed_in(client)
+    stored = HEADER + "".join(
+        f"2026-02-{day:02d} 09:00:00,Push Day,30m,Bench Press,1,80,5,0,0,8\n"
+        for day in range(1, 23)
+    )
+    longer = HEADER + "".join(
+        f"2026-02-{day:02d} 09:00:00,Push Day,45m,Bench Press,1,80,5,0,0,8\n"
+        for day in range(1, 23)
+    )
+    import_workouts_csv(user, stored)
+
+    upload(client, longer)
+    content = client.get(reverse("preview")).content.decode()
+
+    assert "22 sessions" in content
+    assert "Showing 20 of 22 sessions; confirming updates all of them." in content

@@ -585,7 +585,7 @@ def test_cancel_discards_the_pending_upload_without_importing(client, tmp_path):
     assert response.status_code == 302
     assert response.url == reverse("upload")
     assert "pending_import" not in client.session
-    assert list((tmp_path / "pending").iterdir()) == []
+    assert list((tmp_path / "pending" / "staged").iterdir()) == []
     assert WorkoutSession.objects.filter(owner=user).count() == 0
 
 
@@ -607,7 +607,7 @@ def test_cancel_from_an_earlier_tab_keeps_the_newer_upload(client, tmp_path):
     assert response.status_code == 302
     assert response.url == reverse("upload")
     assert client.session["pending_import"] == newer
-    assert sorted(path.name for path in (tmp_path / "pending").iterdir()) == [
+    assert sorted(path.name for path in (tmp_path / "pending" / "staged").iterdir()) == [
         f"{newer['id']}.csv",
         f"{newer['id']}.json",
     ]
@@ -689,8 +689,8 @@ def test_pending_csv_is_not_stored_in_the_session(client, tmp_path):
 
     stored = client.session["pending_import"]
     assert set(stored) == {"id", "fingerprint", "created_at"}
-    assert (tmp_path / "pending" / f"{stored['id']}.csv").is_file()
-    assert (tmp_path / "pending" / f"{stored['id']}.json").is_file()
+    assert (tmp_path / "pending" / "staged" / f"{stored['id']}.csv").is_file()
+    assert (tmp_path / "pending" / "staged" / f"{stored['id']}.json").is_file()
 
 
 @pytest.mark.django_db
@@ -1217,13 +1217,13 @@ def test_preview_sweeps_expired_pending_files(client, tmp_path):
     stored = client.session["pending_import"]
     expired = time.time() - 7200
     for suffix in ("csv", "json"):
-        os.utime(tmp_path / "pending" / f"{stored['id']}.{suffix}", (expired, expired))
+        os.utime(tmp_path / "pending" / "staged" / f"{stored['id']}.{suffix}", (expired, expired))
 
     response = client.get(reverse("preview"))
 
     assert response.status_code == 302
     assert response.url == reverse("upload")
-    assert list((tmp_path / "pending").iterdir()) == []
+    assert list((tmp_path / "pending" / "staged").iterdir()) == []
 
 
 @pytest.mark.django_db
