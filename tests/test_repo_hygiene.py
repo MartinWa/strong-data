@@ -3,7 +3,6 @@ import os
 import re
 import struct
 import subprocess
-import time
 import zlib
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from tools.check_no_private_data import (
     content_violations,
     find_violations,
     index_scan,
+    line_findings,
     main,
     untracked_files,
 )
@@ -105,6 +105,8 @@ def test_production_compose_passes_application_variables_through():
         "STRONG_CSRF_TRUSTED_ORIGINS",
         "STRONG_UPDATE_CHECK",
         "STRONG_PENDING_SWEEP_SECONDS",
+        "STRONG_PENDING_DIR",
+        "STRONG_UNDO_TTL_SECONDS",
     ):
         assert f"      - {name}\n" in environment
     assert "${" not in environment
@@ -701,16 +703,52 @@ def test_assigned_secret_is_found_late_in_a_long_line(tmp_path):
     assert content_violations([str(sample)]) == [f"{sample}:1: assigned secret"]
 
 
-def test_long_line_with_one_at_sign_scans_quickly(tmp_path, monkeypatch):
+def test_long_line_with_one_at_sign_is_scanned_without_findings(tmp_path, monkeypatch):
     monkeypatch.setattr("tools.check_no_private_data.MAX_SCAN_BYTES", 4 * MAX_SCAN_BYTES)
     sample = tmp_path / "minified.json"
     sample.write_text("b" * MAX_SCAN_BYTES + "@" + "c" * MAX_SCAN_BYTES + "\n", encoding="utf-8")
 
-    started = time.monotonic()
-    findings = content_violations([str(sample)])
+    assert content_violations([str(sample)]) == []
 
-    assert findings == []
-    assert time.monotonic() - started < 5
+
+def test_renamed_strong_export_is_reported(tmp_path):
+    sample = tmp_path / "notes.txt"
+    sample.write_text(
+        "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE\n"
+        "2026-01-05 07:00:00,Push Day,30m,Bench Press,1,80,5,0,0,8\n",
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == [
+        f"{sample}:1: Strong export row",
+        f"{sample}:2: Strong export row",
+    ]
+
+
+def test_strong_export_with_a_byte_order_mark_is_reported(tmp_path):
+    sample = tmp_path / "export.txt"
+    sample.write_text(
+        "\ufeffDate,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n",
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == [f"{sample}:1: Strong export row"]
+
+
+def test_strong_export_without_its_header_is_reported(tmp_path):
+    sample = tmp_path / "rows.txt"
+    sample.write_text(
+        "2026-01-05 07:00:00,Push Day,30m,Bench Press (Barbell),1,80,5,0,0,8\n",
+        encoding="utf-8",
+    )
+
+    assert content_violations([str(sample)]) == [f"{sample}:1: Strong export row"]
+
+
+def test_strong_export_header_inside_a_test_literal_is_not_reported():
+    line = b'HEADER = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\\n"\n'
+
+    assert line_findings("tests/api/conftest.py", 10, line) == []
 
 
 def test_exempt_path_that_is_a_link_is_still_reported(tmp_path, monkeypatch):

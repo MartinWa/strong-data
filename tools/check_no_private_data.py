@@ -51,8 +51,17 @@ EMAIL_CANDIDATE = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9
 TRAILING_PUNCTUATION = ".,;:!?)]}\"'>"
 MAX_LOCAL_PART = 64
 MAX_DOMAIN = 255
+EXPORT_ROW_LABEL = "Strong export row"
 
 CONTENT_PATTERNS = (
+    (
+        EXPORT_ROW_LABEL,
+        re.compile(
+            r"^(?:Date,Workout Name,(?:Duration,)?Exercise Name,Set Order,Weight,Reps"
+            r"|\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?,[^,]*,"
+            r"(?:\d+[hm][^,]*)?,[^,]*,\d+,[^,]*,\d+,)"
+        ),
+    ),
     ("private key block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("AWS access key", re.compile(r"AKIA[0-9A-Z]{16}")),
     (
@@ -159,13 +168,14 @@ def has_reportable_email(text: str) -> bool:
 
 
 def line_findings(path: str, line_number: int, line: bytes) -> list[str]:
-    text = line.decode("utf-8", errors="ignore")
+    text = line.decode("utf-8-sig", errors="ignore")
     if ALLOW_MARKER in text:
         return []
     findings = []
     for label, pattern in CONTENT_PATTERNS:
-        if pattern.search(text):
-            findings.append(f"{path}:{line_number}: {label}")
+        if not pattern.search(text):
+            continue
+        findings.append(f"{path}:{line_number}: {label}")
     if has_reportable_email(text):
         findings.append(f"{path}:{line_number}: email address")
     return findings

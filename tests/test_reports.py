@@ -1,3 +1,4 @@
+import math
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -186,8 +187,8 @@ def test_line_chart_projects_finite_points_and_labels():
     for line in chart["lines"]:
         for pair in line["points"].split():
             x, y = pair.split(",")
-            assert float(x) == float(x)
-            assert float(y) == float(y)
+            assert math.isfinite(float(x))
+            assert math.isfinite(float(y))
 
 
 def test_training_streaks_count_consecutive_days_and_hide_stale_current_runs():
