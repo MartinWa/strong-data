@@ -4,12 +4,13 @@ import os
 import re
 import time
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -92,14 +93,88 @@ def test_footer_shows_version_and_github_links_when_logged_in(client):
 
 
 @pytest.mark.django_db
-def test_footer_links_api_reference_when_logged_in(client):
+def test_the_account_menu_links_the_api_reference_when_logged_in(client):
     user = get_user_model().objects.create_user(username="alice", password="x")
     client.force_login(user)
 
     content = client.get(reverse("sessions")).content.decode()
+    menu = re.search(r'<div id="account-menu".*?</div>', content, re.S).group(0)
 
-    assert '<a href="/api/v1/docs">API reference</a>' in content
+    assert '<a class="account-link" href="/api/v1/docs">API reference</a>' in menu
     assert "/api/v1/healthz" not in content
+
+
+@pytest.mark.django_db
+def test_the_account_button_is_a_labelled_disclosure_that_opens_the_panel(client):
+    user = get_user_model().objects.create_user(username="menukeeper", password="x")
+    client.force_login(user)
+
+    content = client.get(reverse("sessions")).content.decode()
+    button = re.search(r'<button class="account-toggle".*?</button>', content, re.S).group(0)
+
+    assert 'popovertarget="account-menu"' in button
+    assert 'aria-controls="account-menu"' in button
+    assert '<span class="visually-hidden">Account</span>' in button
+    assert 'aria-hidden="true"' in button
+    assert "aria-expanded" not in button
+    assert content.index('popovertarget="account-menu"') < content.index(
+        '<div id="account-menu" popover="auto"'
+    )
+
+
+@pytest.mark.django_db
+def test_the_account_menu_marks_the_tokens_page_and_the_navigation_does_not(client):
+    user = get_user_model().objects.create_user(username="tokenkeeper", password="x")
+    client.force_login(user)
+
+    content = client.get(reverse("tokens")).content.decode()
+    nav = re.search(r'<nav class="site-nav"[^>]*>(.*?)</nav>', content, re.S).group(1)
+    menu = re.search(r'<div id="account-menu".*?</div>', content, re.S).group(0)
+
+    assert "aria-current" not in nav
+    assert 'aria-current="page">Tokens</a>' in menu
+    assert content.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_the_account_menu_posts_a_csrf_protected_logout(client):
+    user = get_user_model().objects.create_user(username="leaver", password="x")
+    client.force_login(user)
+
+    content = client.get(reverse("sessions")).content.decode()
+    menu = re.search(r'<div id="account-menu".*?</div>', content, re.S).group(0)
+
+    assert re.search(r'<form class="logout" action="/accounts/logout/" method="post">', menu)
+    assert 'name="csrfmiddlewaretoken"' in menu
+
+    unchecked = Client(enforce_csrf_checks=True)
+    unchecked.force_login(user)
+    assert unchecked.post(reverse("logout")).status_code == 403
+
+
+def test_the_footer_keeps_only_the_version_and_the_repository_link():
+    source = (Path(__file__).resolve().parents[2] / "templates" / "base.html").read_text(
+        encoding="utf-8"
+    )
+    footer = source[source.index('<footer class="site-footer">') : source.index("</footer>")]
+
+    assert '<span class="footer-brand">' in footer
+    assert "{{ app_version }}" in footer
+    assert '<a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>' in footer
+    assert "api_docs_url" not in footer
+    assert "admin:index" not in footer
+    assert "footer-links" not in footer
+
+
+@pytest.mark.django_db
+def test_the_account_menu_offers_the_admin_link_to_staff_only(client):
+    plain = get_user_model().objects.create_user(username="plainuser", password="x")
+    client.force_login(plain)
+    assert reverse("admin:index") not in client.get(reverse("sessions")).content.decode()
+
+    keeper = get_user_model().objects.create_user(username="keeper", password="x", is_staff=True)
+    client.force_login(keeper)
+    assert reverse("admin:index") in client.get(reverse("sessions")).content.decode()
 
 
 @pytest.mark.django_db
@@ -812,7 +887,9 @@ def test_muscle_group_options_are_deduped_and_alphabetical(client):
     client.force_login(user)
 
     content = client.get(reverse("muscles")).content.decode()
-    first_select = re.search(r"<select[^>]*>(.*?)</select>", content, re.S).group(1)
+    first_select = re.search(
+        r'<select[^>]*name="form-0-muscle_group"[^>]*>(.*?)</select>', content, re.S
+    ).group(1)
     options = re.findall(r'<option value="([^"]+)"', first_select)
 
     assert options == [

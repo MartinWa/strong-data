@@ -1,41 +1,41 @@
 {% extends "base.html" %}
-{% load assets %}
-{% block title %}Reports — strong-data{% endblock %}
+{% load assets i18n %}
+{% block title %}{% translate "Reports" %} — strong-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'workouts/filters.js' %}" defer></script>
 <script src="{% asset 'workouts/print.js' %}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="page-head report-head">
-  <h1>Reports</h1>
+  <h1>{% translate "Reports" %}</h1>
   {% if has_data %}
-  <p class="lede">{{ period_label }} · {{ summary.sessions }} session{{ summary.sessions|pluralize }} · {{ last_session_text }}</p>
+  <p class="lede">{% blocktranslate count n=summary.sessions with period=period_label last=last_session_text %}{{ period }} · {{ n }} session · {{ last }}{% plural %}{{ period }} · {{ n }} sessions · {{ last }}{% endblocktranslate %}</p>
   {% else %}
-  <p class="lede">Training totals, trends and records from your imported workouts.</p>
+  <p class="lede">{% translate "Training totals, trends and records from your imported workouts." %}</p>
   {% endif %}
 </div>
 
 {% if not has_data %}
 <div class="empty">
   <svg class="empty-icon" width="38" height="38" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9.5v5M6.5 7v10M17.5 7v10M21 9.5v5M6.5 12h11"/></svg>
-  <p>No sessions yet.</p>
-  <p class="small">Import a Strong CSV export to see reports here.</p>
-  <a class="btn btn-primary" href="{% url 'upload' %}">Upload CSV export</a>
+  <p>{% translate "No sessions yet." %}</p>
+  <p class="small">{% translate "Import a Strong CSV export to see reports here." %}</p>
+  <a class="btn btn-primary" href="{% url 'upload' %}">{% translate "Upload CSV export" %}</a>
 </div>
 {% else %}
 
 <form class="report-toolbar filters" method="get" action="{% url 'reports' %}" data-filter-form>
   <div class="report-toolbar-range">
-    <span class="segmented" role="group" aria-label="Date range">
+    <span class="segmented" role="group" aria-label="{% translate 'Date range' %}">
       {% for option in range_options %}
       <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{% querystring range=option.key %}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
       {% endfor %}
     </span>
   </div>
   <div class="filters-field">
-    <label for="report-program">Program</label>
+    <label for="report-program">{% translate "Program" %}</label>
     <select id="report-program" name="program">
-      <option value="">All programs</option>
+      <option value="">{% translate "All programs" %}</option>
       {% for item in programs %}
       <option value="{{ item }}"{% if item == selected_program %} selected{% endif %}>{{ item }}</option>
       {% endfor %}
@@ -45,16 +45,16 @@
   <input type="hidden" name="metric" value="{{ metric }}">
   {% if requested_year %}<input type="hidden" name="year" value="{{ requested_year }}">{% endif %}
   <div class="filters-actions">
-    <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+    <button class="btn btn-primary btn-sm" type="submit">{% translate "Apply" %}</button>
   </div>
 </form>
 
 {% if range_empty %}
 <div class="notice report-notice">
   <p>
-    No sessions in {{ period_label }}{% if selected_program %} for {{ selected_program }}{% endif %}.
-    <a href="{% querystring range='all' %}">Show all time</a>
-    {% if selected_program %}<span aria-hidden="true">·</span> <a href="{% querystring program='' %}">Clear program</a>{% endif %}
+    {% if selected_program %}{% blocktranslate trimmed with period=period_label program=selected_program %}No sessions in {{ period }} for {{ program }}.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with period=period_label %}No sessions in {{ period }}.{% endblocktranslate %}{% endif %}
+    <a href="{% querystring range='all' %}">{% translate "Show all time" %}</a>
+    {% if selected_program %}<span aria-hidden="true">·</span> <a href="{% querystring program='' %}">{% translate "Clear program" %}</a>{% endif %}
   </p>
 </div>
 {% else %}
@@ -76,8 +76,8 @@
 
 <section class="card report-card">
   <div class="card-head">
-    <h2>Training load</h2>
-    <span class="segmented segmented-sm" role="group" aria-label="Training load metric">
+    <h2>{% translate "Training load" %}</h2>
+    <span class="segmented segmented-sm" role="group" aria-label="{% translate 'Training load metric' %}">
       {% for option in metric_options %}
       <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{% querystring metric=option.key %}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
       {% endfor %}
@@ -87,14 +87,14 @@
   <div class="chart-wrap">
     {% include "workouts/partials/report_chart.html" with chart=training_load.chart %}
   </div>
-  {% if training_load.has_moving_average %}<p class="chart-note">Line: 4-period moving average.</p>{% endif %}
+  {% if training_load.has_moving_average %}<p class="chart-note">{% translate "Line: 4-period moving average." %}</p>{% endif %}
   <details class="data-table" data-print-open>
-    <summary>Show the numbers</summary>
+    <summary>{% translate "Show the numbers" %}</summary>
     <div class="table-wrap">
       <table class="table">
-        <caption class="visually-hidden">{{ metric }} per {{ range.bucket }} for {{ period_label }}</caption>
+        <caption class="visually-hidden">{% blocktranslate trimmed with metric=metric bucket=range.bucket period=period_label %}{{ metric }} per {{ bucket }} for {{ period }}{% endblocktranslate %}</caption>
         <thead>
-          <tr><th scope="col">Period</th><th scope="col" class="num">Value</th><th scope="col">Note</th></tr>
+          <tr><th scope="col">{% translate "Period" %}</th><th scope="col" class="num">{% translate "Value" %}</th><th scope="col">{% translate "Note" %}</th></tr>
         </thead>
         <tbody>
           {% for row in training_load.rows %}
@@ -108,35 +108,35 @@
 
 <div class="report-grid">
   <section class="card report-card">
-    <div class="card-head"><h2>Muscle balance</h2><span class="muted small">Share of sets</span></div>
+    <div class="card-head"><h2>{% translate "Muscle balance" %}</h2><span class="muted small">{% translate "Share of sets" %}</span></div>
     {% if muscle.total_sets %}
     <ul class="muscle-bars">
       {% for row in muscle.items %}
       <li class="muscle-row">
-        <span class="muscle-name">{{ row.key }}</span>
+        <span class="muscle-name">{{ row.label }}</span>
         <span class="muscle-track" role="presentation"><span class="muscle-fill" style="width: {{ row.share }}%"></span></span>
         <span class="muscle-share">{{ row.share }}%</span>
-        <span class="muscle-sets">{{ row.sets }} set{{ row.sets|pluralize }}</span>
+        <span class="muscle-sets">{% blocktranslate count n=row.sets %}{{ n }} set{% plural %}{{ n }} sets{% endblocktranslate %}</span>
         <span class="muscle-volume muted small">{{ row.volume }}</span>
-        {% if row.folded %}<span class="muscle-folded muted small" title="{{ row.folded }} further groups folded into Other">{{ row.folded }} groups</span>{% endif %}
+        {% if row.folded %}<span class="muscle-folded muted small" title="{% blocktranslate trimmed with n=row.folded %}{{ n }} further groups folded into Other{% endblocktranslate %}">{% blocktranslate trimmed with n=row.folded %}{{ n }} groups{% endblocktranslate %}</span>{% endif %}
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted">No sets in this period.</p>
+    <p class="muted">{% translate "No sets in this period." %}</p>
     {% endif %}
   </section>
 
   <section class="card report-card">
-    <div class="card-head"><h2>Consistency</h2></div>
-    <div class="heatmap-scroll" tabindex="0" role="group" aria-label="Training heatmap for {{ period_label }}">
+    <div class="card-head"><h2>{% translate "Consistency" %}</h2></div>
+    <div class="heatmap-scroll" tabindex="0" role="group" aria-label="{% blocktranslate trimmed with period=period_label %}Training heatmap for {{ period }}{% endblocktranslate %}">
       <div class="heatmap">
         <div class="heatmap-months" aria-hidden="true">
           {% for week in consistency.weeks %}<span>{{ week.label }}</span>{% endfor %}
         </div>
         <div class="heatmap-body">
           <div class="heatmap-days" aria-hidden="true">
-            <span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span>Sun</span>
+            <span>{% translate "Mon" %}</span><span></span><span>{% translate "Wed" %}</span><span></span><span>{% translate "Fri" %}</span><span></span><span>{% translate "Sun" %}</span>
           </div>
           <div class="heatmap-grid">
             {% for week in consistency.weeks %}
@@ -150,16 +150,14 @@
     </div>
     <p class="chart-note">
       <span class="heat-legend" aria-hidden="true"><span class="heat-cell level-0"></span><span class="heat-cell level-1"></span><span class="heat-cell level-2"></span><span class="heat-cell level-3"></span></span>
-      Less <span aria-hidden="true">→</span> More
+      {% translate "Less" %} <span aria-hidden="true">→</span> {% translate "More" %}
     </p>
     <p class="streak-summary">
-      <strong>{{ consistency.streaks.days }}</strong> training day{{ consistency.streaks.days|pluralize }} ·
-      current streak {{ consistency.streaks.current|default:"—" }} ·
-      longest {{ consistency.streaks.longest }}
+      {% blocktranslate count n=consistency.streaks.days with current=consistency.streaks.current|default:"—" longest=consistency.streaks.longest %}<strong>{{ n }}</strong> training day · current streak {{ current }} · longest {{ longest }}{% plural %}<strong>{{ n }}</strong> training days · current streak {{ current }} · longest {{ longest }}{% endblocktranslate %}
     </p>
-    <div class="weekday-bars" role="group" aria-label="Sessions per weekday">
+    <div class="weekday-bars" role="group" aria-label="{% translate 'Sessions per weekday' %}">
       {% for row in consistency.weekdays %}
-      <div class="weekday-bar{% if row.accent %} is-busiest{% endif %}" title="{{ row.key }}: {{ row.sessions }} session{{ row.sessions|pluralize }}, {{ row.volume }}">
+      <div class="weekday-bar{% if row.accent %} is-busiest{% endif %}" title="{% blocktranslate trimmed count n=row.sessions with day=row.key volume=row.volume %}{{ day }}: {{ n }} session, {{ volume }}{% plural %}{{ day }}: {{ n }} sessions, {{ volume }}{% endblocktranslate %}">
         <span class="weekday-label">{{ row.key }}</span>
         <span class="weekday-track"><span class="weekday-fill" style="width: {{ row.width }}%"></span></span>
         <span class="weekday-value">{{ row.sessions }}</span>
@@ -167,11 +165,11 @@
       {% endfor %}
     </div>
     <details class="data-table" data-print-open>
-      <summary>Weekday numbers</summary>
+      <summary>{% translate "Weekday numbers" %}</summary>
       <div class="table-wrap">
         <table class="table">
-          <caption class="visually-hidden">Sessions, sets and volume per weekday for {{ period_label }}</caption>
-          <thead><tr><th scope="col">Day</th><th scope="col" class="num">Sessions</th><th scope="col" class="num">Sets</th><th scope="col" class="num">Volume</th></tr></thead>
+          <caption class="visually-hidden">{% blocktranslate trimmed with period=period_label %}Sessions, sets and volume per weekday for {{ period }}{% endblocktranslate %}</caption>
+          <thead><tr><th scope="col">{% translate "Day" %}</th><th scope="col" class="num">{% translate "Sessions" %}</th><th scope="col" class="num">{% translate "Sets" %}</th><th scope="col" class="num">{% translate "Volume" %}</th></tr></thead>
           <tbody>
             {% for row in consistency.weekdays %}
             <tr><td>{{ row.key }}</td><td class="num">{{ row.sessions }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.volume }}</td></tr>
@@ -181,16 +179,16 @@
       </div>
     </details>
     <details class="data-table" data-print-open>
-      <summary>Training days</summary>
+      <summary>{% translate "Training days" %}</summary>
       <div class="table-wrap">
         <table class="table">
-          <caption class="visually-hidden">Training days in the heatmap window</caption>
-          <thead><tr><th scope="col">Date</th><th scope="col">Day</th><th scope="col" class="num">Sessions</th></tr></thead>
+          <caption class="visually-hidden">{% translate "Training days in the heatmap window" %}</caption>
+          <thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Day" %}</th><th scope="col" class="num">{% translate "Sessions" %}</th></tr></thead>
           <tbody>
             {% for row in consistency.heat_rows %}
             <tr><td>{{ row.date }}</td><td>{{ row.weekday }}</td><td class="num">{{ row.sessions }}</td></tr>
             {% empty %}
-            <tr><td colspan="3">No training days in the heatmap window.</td></tr>
+            <tr><td colspan="3">{% translate "No training days in the heatmap window." %}</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -202,13 +200,13 @@
 <div class="report-grid">
   <section class="card report-card">
     <div class="card-head">
-      <h2>Best lifts &amp; PRs</h2>
-      <span class="segmented segmented-sm" role="group" aria-label="Record kind">
-        <a class="segmented-item" href="#best-strength">Strength</a>
-        <a class="segmented-item" href="#best-bodyweight">Bodyweight</a>
+      <h2>{% translate "Best lifts & PRs" %}</h2>
+      <span class="segmented segmented-sm" role="group" aria-label="{% translate 'Record kind' %}">
+        <a class="segmented-item" href="#best-strength">{% translate "Strength" %}</a>
+        <a class="segmented-item" href="#best-bodyweight">{% translate "Bodyweight" %}</a>
       </span>
     </div>
-    <h3 id="best-strength">Strength</h3>
+    <h3 id="best-strength">{% translate "Strength" %}</h3>
     {% if best_lifts.strength.items %}
     <ul class="record-list">
       {% for row in best_lifts.strength.items %}
@@ -221,9 +219,9 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted small">No weighted sets in this period.</p>
+    <p class="muted small">{% translate "No weighted sets in this period." %}</p>
     {% endif %}
-    <h3 id="best-bodyweight">Bodyweight</h3>
+    <h3 id="best-bodyweight">{% translate "Bodyweight" %}</h3>
     {% if best_lifts.bodyweight.items %}
     <ul class="record-list">
       {% for row in best_lifts.bodyweight.items %}
@@ -236,15 +234,15 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted small">No bodyweight sets in this period.</p>
+    <p class="muted small">{% translate "No bodyweight sets in this period." %}</p>
     {% endif %}
   </section>
 
   <section class="card report-card">
     <div class="card-head">
-      <h2>This year vs previous</h2>
+      <h2>{% translate "This year vs previous" %}</h2>
       {% if yearly.year_links %}
-      <span class="year-links" role="group" aria-label="Focus year">
+      <span class="year-links" role="group" aria-label="{% translate 'Focus year' %}">
         {% for item in yearly.year_links %}
         <a class="segmented-item{% if item.current %} is-current{% endif %}" href="{% querystring year=item.year %}"{% if item.current %} aria-current="true"{% endif %}>{{ item.year }}</a>
         {% endfor %}
@@ -265,31 +263,31 @@
     {% if yearly.footer %}
     {% if yearly.footer.kind == "current" %}
     <dl class="year-foot">
-      <div><dt>Year to date</dt><dd>{{ yearly.footer.ytd }}</dd></div>
-      <div><dt>Same point last year</dt><dd>{{ yearly.footer.last_year }}</dd></div>
+      <div><dt>{% translate "Year to date" %}</dt><dd>{{ yearly.footer.ytd }}</dd></div>
+      <div><dt>{% translate "Same point last year" %}</dt><dd>{{ yearly.footer.last_year }}</dd></div>
       {% if yearly.footer.can_project %}
-      <div><dt>Projected year end</dt><dd>{{ yearly.footer.projected }}</dd></div>
-      <div><dt>Needed per week</dt><dd>{{ yearly.footer.needed_per_week }}</dd></div>
+      <div><dt>{% translate "Projected year end" %}</dt><dd>{{ yearly.footer.projected }}</dd></div>
+      <div><dt>{% translate "Needed per week" %}</dt><dd>{{ yearly.footer.needed_per_week }}</dd></div>
       {% else %}
-      <div class="year-foot-note"><dt>Projection</dt><dd>Not enough of the year has elapsed to project.</dd></div>
+      <div class="year-foot-note"><dt>{% translate "Projection" %}</dt><dd>{% translate "Not enough of the year has elapsed to project." %}</dd></div>
       {% endif %}
     </dl>
     {% else %}
     <dl class="year-foot">
-      <div><dt>Full year volume</dt><dd>{{ yearly.footer.volume }}</dd></div>
-      <div><dt>Sessions</dt><dd>{{ yearly.footer.sessions }}</dd></div>
+      <div><dt>{% translate "Full year volume" %}</dt><dd>{{ yearly.footer.volume }}</dd></div>
+      <div><dt>{% translate "Sessions" %}</dt><dd>{{ yearly.footer.sessions }}</dd></div>
       {% if yearly.footer.delta %}
-      <div><dt>Versus the year before</dt><dd><span class="delta delta-{{ yearly.footer.delta.class }}"><span aria-hidden="true">{{ yearly.footer.delta.text }}</span><span class="visually-hidden">{{ yearly.footer.delta.aria }}</span></span></dd></div>
+      <div><dt>{% translate "Versus the year before" %}</dt><dd><span class="delta delta-{{ yearly.footer.delta.class }}"><span aria-hidden="true">{{ yearly.footer.delta.text }}</span><span class="visually-hidden">{{ yearly.footer.delta.aria }}</span></span></dd></div>
       {% endif %}
     </dl>
     {% endif %}
     {% endif %}
     <details class="data-table" data-print-open>
-      <summary>Yearly totals</summary>
+      <summary>{% translate "Yearly totals" %}</summary>
       <div class="table-wrap">
         <table class="table">
-          <caption class="visually-hidden">Yearly totals</caption>
-          <thead><tr><th scope="col">Year</th><th scope="col" class="num">Sessions</th><th scope="col" class="num">Sets</th><th scope="col" class="num">Volume</th><th scope="col" class="num">Hours</th></tr></thead>
+          <caption class="visually-hidden">{% translate "Yearly totals" %}</caption>
+          <thead><tr><th scope="col">{% translate "Year" %}</th><th scope="col" class="num">{% translate "Sessions" %}</th><th scope="col" class="num">{% translate "Sets" %}</th><th scope="col" class="num">{% translate "Volume" %}</th><th scope="col" class="num">{% translate "Hours" %}</th></tr></thead>
           <tbody>
             {% for row in yearly.totals_rows %}
             <tr><td>{{ row.year }}</td><td class="num">{{ row.sessions }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.volume }}</td><td class="num">{{ row.hours }}</td></tr>
@@ -300,13 +298,13 @@
     </details>
     {% if yearly.month_rows %}
     <details class="data-table" data-print-open>
-      <summary>Cumulative volume by month</summary>
+      <summary>{% translate "Cumulative volume by month" %}</summary>
       <div class="table-wrap">
         <table class="table">
-          <caption class="visually-hidden">Cumulative volume at each month end</caption>
+          <caption class="visually-hidden">{% translate "Cumulative volume at each month end" %}</caption>
           <thead>
             <tr>
-              <th scope="col">Month</th>
+              <th scope="col">{% translate "Month" %}</th>
               {% for year in yearly.month_years %}<th scope="col" class="num">{{ year }}</th>{% endfor %}
             </tr>
           </thead>
@@ -323,7 +321,7 @@
     </details>
     {% endif %}
     {% else %}
-    <p class="muted">No completed training years to compare yet.</p>
+    <p class="muted">{% translate "No completed training years to compare yet." %}</p>
     {% endif %}
   </section>
 </div>

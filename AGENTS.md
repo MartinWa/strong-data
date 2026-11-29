@@ -59,6 +59,7 @@ docker run --rm --network none --read-only --cap-drop ALL \
 
 ## Definition of done for a change
 
-`uv run pytest -q`, `ruff check`, `ruff format --check` and the hygiene guard all
-pass in the Linux development container, the production image passes
-`tools/check_production.py`, with no private data present.
+`uv run pytest -q`, `ruff check`, `ruff format --check`, the hygiene guard and
+`tools/compile_translations.py --check` all pass in the Linux development
+container, the production image passes `tools/check_production.py`, with no
+private data present.

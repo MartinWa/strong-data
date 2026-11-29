@@ -1,30 +1,30 @@
 {% extends "base.html" %}
-{% load assets formatting %}
-{% block title %}Preview — strong-data{% endblock %}
+{% load assets formatting i18n %}
+{% block title %}{% translate "Preview" %} — strong-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'workouts/submit-once.js' %}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>Preview import</h1>
-  <p class="lede">Nothing has been written yet. Check the summary and the warnings, then confirm at the bottom of the page.</p>
+  <h1>{% translate "Preview import" %}</h1>
+  <p class="lede">{% translate "Nothing has been written yet. Check the summary and the warnings, then confirm at the bottom of the page." %}</p>
 </div>
 
 <div class="stat-grid">
   <div class="stat">
-    <span class="stat-label">Sessions</span>
+    <span class="stat-label">{% translate "Sessions" %}</span>
     <span class="stat-value">{{ summary.session_total }}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">Sets</span>
+    <span class="stat-label">{% translate "Sets" %}</span>
     <span class="stat-value">{{ summary.total_sets }}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">Exercises</span>
+    <span class="stat-label">{% translate "Exercises" %}</span>
     <span class="stat-value">{{ summary.exercises|length }}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">Warnings</span>
+    <span class="stat-label">{% translate "Warnings" %}</span>
     <span class="stat-value">{{ summary.warning_total }}</span>
   </div>
 </div>
@@ -32,20 +32,20 @@
 {% if summary.warning_total %}
 <div class="card">
   <div class="card-head">
-    <h2>Warnings</h2>
-    <span class="badge badge-warning">{{ summary.warning_rows }} row{{ summary.warning_rows|pluralize }} affected</span>
+    <h2>{% translate "Warnings" %}</h2>
+    <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.warning_rows %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
   </div>
-  <p class="muted small">These rows were adjusted or skipped. The rest of the file still imports.</p>
+  <p class="muted small">{% translate "These rows were adjusted or skipped. The rest of the file still imports." %}</p>
   <ul class="warning-groups">
     {% for group in summary.warning_groups %}
     <li class="warning-group">
       <details>
         <summary>
-          <span class="badge badge-warning">{{ group.count }} row{{ group.count|pluralize }}</span>
+          <span class="badge badge-warning">{% blocktranslate trimmed count n=group.count %}{{ n }} row{% plural %}{{ n }} rows{% endblocktranslate %}</span>
           <span>{{ group.message }}</span>
         </summary>
         {% if group.rows %}
-        <p class="warning-lines">CSV line{{ group.rows|length|pluralize }} {{ group.rows|join:", " }}{% if group.hidden_rows %}, and {{ group.hidden_rows }} more{% endif %}</p>
+        <p class="warning-lines">{% if group.hidden_rows %}{% blocktranslate trimmed with lines=group.rows|join:", " more=group.hidden_rows count n=group.rows|length %}CSV line {{ lines }}, and {{ more }} more{% plural %}CSV lines {{ lines }}, and {{ more }} more{% endblocktranslate %}{% else %}{% blocktranslate trimmed with lines=group.rows|join:", " count n=group.rows|length %}CSV line {{ lines }}{% plural %}CSV lines {{ lines }}{% endblocktranslate %}{% endif %}</p>
         {% endif %}
       </details>
     </li>
@@ -56,15 +56,15 @@
 
 <div class="card">
   <div class="card-head">
-    <h2>Sessions</h2>
+    <h2>{% translate "Sessions" %}</h2>
     <span class="badge">{{ summary.session_total }}</span>
   </div>
   {% if summary.session_total > summary.sessions|length %}
-  <p class="muted small">Showing the newest {{ summary.sessions|length }} of {{ summary.session_total }} sessions.</p>
+  <p class="muted small">{% blocktranslate trimmed with shown=summary.sessions|length total=summary.session_total %}Showing the newest {{ shown }} of {{ total }} sessions.{% endblocktranslate %}</p>
   {% endif %}
   <div class="table-wrap">
     <table class="table">
-      <caption class="visually-hidden">Sessions in this export</caption>
+      <caption class="visually-hidden">{% translate "Sessions in this export" %}</caption>
       <thead>
         {% include "workouts/partials/preview_session_head.html" %}
       </thead>
@@ -79,28 +79,28 @@
 
 <div class="card">
   <div class="card-head">
-    <h2>Sample sets</h2>
+    <h2>{% translate "Sample sets" %}</h2>
     <span class="badge">{{ summary.sample_set_count }} of {{ summary.total_sets }}</span>
   </div>
-  <p class="muted small">The first {{ summary.sample_set_count }} of {{ summary.total_sets }} sets, newest session first and grouped by exercise. Confirming imports all of them.</p>
+  <p class="muted small">{% blocktranslate trimmed with shown=summary.sample_set_count total=summary.total_sets %}The first {{ shown }} of {{ total }} sets, newest session first and grouped by exercise. Confirming imports all of them.{% endblocktranslate %}</p>
   <div class="table-wrap">
     <table class="table">
-      <caption class="visually-hidden">Sample sets in this export</caption>
+      <caption class="visually-hidden">{% translate "Sample sets in this export" %}</caption>
       <thead>
         <tr>
-          <th scope="col" class="nowrap secondary">Time</th>
-          <th scope="col" class="num">Set</th>
-          <th scope="col" class="num">Weight (kg)</th>
-          <th scope="col" class="num">Reps</th>
-          <th scope="col" class="num secondary">RPE</th>
-          <th scope="col" class="num secondary">Volume (kg)</th>
-          <th scope="col" class="num secondary">1RM (kg)</th>
+          <th scope="col" class="nowrap secondary">{% translate "Time" %}</th>
+          <th scope="col" class="num">{% translate "Set" %}</th>
+          <th scope="col" class="num">{% translate "Weight (kg)" %}</th>
+          <th scope="col" class="num">{% translate "Reps" %}</th>
+          <th scope="col" class="num secondary">{% translate "RPE" %}</th>
+          <th scope="col" class="num secondary">{% translate "Volume (kg)" %}</th>
+          <th scope="col" class="num secondary">{% translate "1RM (kg)" %}</th>
         </tr>
       </thead>
       {% for group in summary.sample_groups %}
       <tbody>
         <tr class="sample-group">
-          <th scope="rowgroup" colspan="7">{% if group.starts_session %}<span class="sample-group-session">{{ group.session_date|isodate }} {{ group.workout_name }}</span> {% endif %}{{ group.exercise_name }} <span class="set-group-count">{{ group.set_count }} set{{ group.set_count|pluralize }}{% if group.hidden_sets %}, {{ group.hidden_sets }} more{% endif %}</span></th>
+          <th scope="rowgroup" colspan="7">{% if group.starts_session %}<span class="sample-group-session">{{ group.session_date|isodate }} {{ group.workout_name }}</span> {% endif %}{{ group.exercise_name }} <span class="set-group-count">{% if group.hidden_sets %}{% blocktranslate trimmed with more=group.hidden_sets count n=group.set_count %}{{ n }} set, {{ more }} more{% plural %}{{ n }} sets, {{ more }} more{% endblocktranslate %}{% else %}{% blocktranslate trimmed count n=group.set_count %}{{ n }} set{% plural %}{{ n }} sets{% endblocktranslate %}{% endif %}</span></th>
         </tr>
         {% for item in group.sets %}
         <tr>
@@ -122,17 +122,17 @@
 {% if comparison.duration_change_total %}
 <div class="card">
   <div class="card-head">
-    <h2>Training time</h2>
-    <span class="badge">{{ comparison.duration_change_total }} session{{ comparison.duration_change_total|pluralize }}</span>
+    <h2>{% translate "Training time" %}</h2>
+    <span class="badge">{% blocktranslate trimmed count n=comparison.duration_change_total %}{{ n }} session{% plural %}{{ n }} sessions{% endblocktranslate %}</span>
   </div>
-  <p class="muted small">These sessions are stored with a shorter or empty duration. Confirming keeps the longer value from this file.</p>
+  <p class="muted small">{% translate "These sessions are stored with a shorter or empty duration. Confirming keeps the longer value from this file." %}</p>
   <ul class="warning-groups">
     {% for change in comparison.duration_changes %}
-    <li class="warning-group">{{ change.session_date|isodate }} {{ change.workout_name }}: {% if change.stored is not None %}{{ change.stored|num }} min stored,{% else %}no duration stored,{% endif %} {{ change.file|num }} min in this file</li>
+    <li class="warning-group">{% if change.stored is not None %}{% blocktranslate trimmed with date=change.session_date|isodate workout=change.workout_name stored=change.stored|num minutes=change.file|num %}{{ date }} {{ workout }}: {{ stored }} min stored, {{ minutes }} min in this file{% endblocktranslate %}{% else %}{% blocktranslate trimmed with date=change.session_date|isodate workout=change.workout_name minutes=change.file|num %}{{ date }} {{ workout }}: no duration stored, {{ minutes }} min in this file{% endblocktranslate %}{% endif %}</li>
     {% endfor %}
   </ul>
   {% if comparison.duration_change_total > comparison.duration_changes|length %}
-  <p class="muted small">Showing {{ comparison.duration_changes|length }} of {{ comparison.duration_change_total }} sessions; confirming updates all of them.</p>
+  <p class="muted small">{% blocktranslate trimmed with shown=comparison.duration_changes|length total=comparison.duration_change_total %}Showing {{ shown }} of {{ total }} sessions; confirming updates all of them.{% endblocktranslate %}</p>
   {% endif %}
 </div>
 {% endif %}
@@ -140,20 +140,20 @@
 {% if comparison.conflicts %}
 <div class="card">
   <div class="card-head">
-    <h2>Conflicts</h2>
+    <h2>{% translate "Conflicts" %}</h2>
     <span class="badge badge-warning">{{ comparison.conflicted }}</span>
   </div>
-  <p class="muted small">These sets exist in the file and in storage with different values. The stored values are kept.</p>
+  <p class="muted small">{% translate "These sets exist in the file and in storage with different values. The stored values are kept." %}</p>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="conflict-table-caption">
     <table class="table">
-      <caption class="visually-hidden" id="conflict-table-caption">Stored sets that differ from this file</caption>
+      <caption class="visually-hidden" id="conflict-table-caption">{% translate "Stored sets that differ from this file" %}</caption>
       <thead>
         <tr>
-          <th scope="col" class="nowrap">Date</th>
-          <th scope="col">Workout</th>
-          <th scope="col">Exercise</th>
-          <th scope="col" class="num">Set</th>
-          <th scope="col">Changed (stored → file)</th>
+          <th scope="col" class="nowrap">{% translate "Date" %}</th>
+          <th scope="col">{% translate "Workout" %}</th>
+          <th scope="col">{% translate "Exercise" %}</th>
+          <th scope="col" class="num">{% translate "Set" %}</th>
+          <th scope="col">{% translate "Changed (stored → file)" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -175,28 +175,28 @@
 <div class="card action-bar">
   <div class="action-summary">
     {% if current_sessions %}
-    <strong>Confirming adds {{ comparison.new_sessions }} session{{ comparison.new_sessions|pluralize }} and {{ comparison.new_sets }} set{{ comparison.new_sets|pluralize }}. {{ comparison.existing_sessions }} session{{ comparison.existing_sessions|pluralize }} already stored.</strong>
+    <strong>{% if comparison.new_sets == 1 %}{% blocktranslate trimmed count n=comparison.new_sessions %}Confirming adds {{ n }} session and 1 set.{% plural %}Confirming adds {{ n }} sessions and 1 set.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with sets=comparison.new_sets count n=comparison.new_sessions %}Confirming adds {{ n }} session and {{ sets }} sets.{% plural %}Confirming adds {{ n }} sessions and {{ sets }} sets.{% endblocktranslate %}{% endif %} {% blocktranslate trimmed count n=comparison.existing_sessions %}{{ n }} session already stored.{% plural %}{{ n }} sessions already stored.{% endblocktranslate %}</strong>
     {% if comparison.conflicted %}
-    <span class="muted small">{{ comparison.conflicted }} stored set{{ comparison.conflicted|pluralize }} {% if comparison.conflicted == 1 %}differs{% else %}differ{% endif %} from this file; stored values are kept.</span>
+    <span class="muted small">{% blocktranslate trimmed count n=comparison.conflicted %}{{ n }} stored set differs from this file; stored values are kept.{% plural %}{{ n }} stored sets differ from this file; stored values are kept.{% endblocktranslate %}</span>
     {% endif %}
     {% if comparison.stored_range and comparison.file_range and comparison.file_range.1 < comparison.stored_range.1 %}
-    <span class="muted small">This file ends {{ comparison.file_range.1|isodate }}; you already have data through {{ comparison.stored_range.1|isodate }}.</span>
+    <span class="muted small">{% blocktranslate trimmed with ends=comparison.file_range.1|isodate through=comparison.stored_range.1|isodate %}This file ends {{ ends }}; you already have data through {{ through }}.{% endblocktranslate %}</span>
     {% endif %}
-    <span class="muted small action-note-secondary">Nothing stored is deleted. Muscle-group corrections are kept.</span>
+    <span class="muted small action-note-secondary">{% translate "Nothing stored is deleted. Muscle-group corrections are kept." %}</span>
     {% else %}
-    <strong>This is your first import.</strong>
-    <span class="muted small">Nothing is stored for your account yet, so nothing will be deleted.</span>
+    <strong>{% translate "This is your first import." %}</strong>
+    <span class="muted small">{% translate "Nothing is stored for your account yet, so nothing will be deleted." %}</span>
     {% endif %}
     {% if comparison.skipped_sets %}
-    <span class="muted small">Skipping {{ comparison.skipped_sets }} set{{ comparison.skipped_sets|pluralize }} already stored or repeated in the file.</span>
+    <span class="muted small">{% blocktranslate trimmed count n=comparison.skipped_sets %}Skipping {{ n }} set already stored or repeated in the file.{% plural %}Skipping {{ n }} sets already stored or repeated in the file.{% endblocktranslate %}</span>
     {% endif %}
   </div>
   <form method="post" class="actions">
     {% csrf_token %}
     <input type="hidden" name="import_id" value="{{ import_id }}">
     <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-    <button class="btn btn-primary" type="submit" name="action" value="confirm" data-submit-once>Confirm import</button>
-    <button class="btn btn-ghost" type="submit" name="action" value="cancel">Cancel</button>
+    <button class="btn btn-primary" type="submit" name="action" value="confirm" data-submit-once data-label-busy="{% translate 'Importing…' %}">{% translate "Confirm import" %}</button>
+    <button class="btn btn-ghost" type="submit" name="action" value="cancel">{% translate "Cancel" %}</button>
   </form>
 </div>
 {% endblock %}

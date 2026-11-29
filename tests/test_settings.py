@@ -103,7 +103,7 @@ def secure_cookies(**overrides):
             sys.executable,
             "-c",
             "import strong_data.settings as s;"
-            " print(s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE)",
+            " print(s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE, s.LANGUAGE_COOKIE_SECURE)",
         ],
         cwd=ROOT,
         env=env,
@@ -115,11 +115,11 @@ def secure_cookies(**overrides):
 
 
 def test_secure_cookies_are_on_in_production():
-    assert secure_cookies(STRONG_SECRET_KEY=REAL_SECRET) == "True True"
+    assert secure_cookies(STRONG_SECRET_KEY=REAL_SECRET) == "True True True"
 
 
 def test_secure_cookies_are_off_in_development():
-    assert secure_cookies(STRONG_DEBUG="true") == "False False"
+    assert secure_cookies(STRONG_DEBUG="true") == "False False False"
 
 
 def run_settings(code, **overrides):

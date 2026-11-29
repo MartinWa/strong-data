@@ -9,6 +9,27 @@ system setting and keeps following it until you use the sun or moon button in th
 header, which pins a theme for that browser. The choice is stored only in that
 browser, so it survives restarts but is not tied to your account.
 
+The interface is in English and Swedish as well, and the two are chosen in the
+account menu. A first visit is English whatever the browser's `Accept-Language`
+asks for, and only the selector changes it: it keeps the page you are on, query
+string and all, so filters, the page number and a custom date range survive the
+switch. The choice is stored in the `django_language` cookie for that browser,
+not on the account, and a cookie that names a language the site does not offer is
+read as English. The login page follows the language that browser last chose.
+
+Display numbers follow the language — `1 234,5` and `72,4` in Swedish, `1,234.5`
+and `72.4` in English — and so do the month and weekday names in reports and chart
+copy, which read `3 jun 2026` and `mån` in Swedish. Table dates stay ISO in both
+languages, and the admin and the API stay English.
+
+## The account menu
+
+The user button in the header opens the account menu: **Tokens**, the **API
+reference**, **Admin** for staff accounts, the language selector and **Log out**.
+Logging out is a form, so a link cannot sign you out by accident. The menu closes
+when you press Escape or click outside it, and it works with JavaScript
+disabled.
+
 ## Accounts
 
 Accounts are created by an administrator; see [accounts](deployment.md#accounts)
@@ -91,7 +112,7 @@ line numbers affected. A `Weight` of `0` is bodyweight, exactly like an empty
 `Weight`: no weight is stored, it adds no volume, and it appears in bodyweight
 records.
 
-![The preview with five warnings grouped by cause above the sessions in the file](images/import-warnings.png)
+![The preview with four warnings grouped by cause above the sessions in the file](images/import-warnings.png)
 
 ## Sessions
 
@@ -225,7 +246,8 @@ correcting by hand.
 
 ## API tokens
 
-The API is read-only and authenticated with a bearer token, created on `/tokens/`:
+The API is read-only and authenticated with a bearer token, created on `/tokens/`, which
+is in the account menu:
 give it a name, copy the secret when it is shown (it is displayed once) and
 optionally set an expiry. Revoke a token at any time; revocation takes effect on
 the next request.
@@ -237,6 +259,7 @@ curl -fsS -H "Authorization: Bearer <secret>" \
   https://workouts.example.com/api/v1/summary
 ```
 
-The interactive reference is at `/api/v1/docs` once you are logged in. [API](api.md)
+The interactive reference is at `/api/v1/docs` once you are logged in, linked from the
+account menu. [API](api.md)
 covers what the schema cannot express: authentication, the response envelope,
 guardrails and every derived number.

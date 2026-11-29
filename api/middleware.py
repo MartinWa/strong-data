@@ -1,3 +1,5 @@
+from django.conf import settings
+
 from .auth import resolve_bearer
 from .contract import API_PREFIX, MAX_BODY_BYTES, STATUS_CODES, auth_error_response, error_response
 
@@ -37,6 +39,7 @@ class ApiResponseMiddleware:
         else:
             response = self._api_v1_response(request, path)
         response["Cache-Control"] = "no-store"
+        response["Content-Language"] = settings.LANGUAGE_CODE
         return response
 
     def _api_v1_response(self, request, path):

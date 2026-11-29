@@ -35,6 +35,7 @@ uv run pytest -q
 uv run ruff check .
 uv run ruff format --check .
 uv run python tools/check_no_private_data.py
+uv run python tools/compile_translations.py --check
 ```
 
 The hygiene guard reads tracked blobs from the object database by object id — what a
@@ -53,6 +54,39 @@ every other `.gitignore` entry — which is exactly why they must never be force
 with `git add -f`. Both modes need a git checkout: outside a working tree, or with
 no `git` on the machine, the guard stops with a `Hygiene check cannot run` message
 and exit code 2 rather than guessing which files to read.
+
+## Language and the Swedish catalogue
+
+The interface is English and Swedish. `UiLocaleMiddleware` in
+`strong_data/middleware.py` reads the language from the `django_language` cookie
+alone: `Accept-Language` is ignored, a missing or unsupported cookie means
+English, and `/admin/` and `/api/v1/` are forced to English. It sets
+`Content-Language` on every page and API response and adds `Vary: Cookie` to the
+responses that actually vary by the cookie.
+
+GNU gettext is not installed here or in the image, so there is no `makemessages`
+and no `compilemessages`: the catalogue is maintained by hand in
+`locale/sv/LC_MESSAGES/django.po` and compiled with `tools/compile_translations.py`,
+which uses `polib`. Only the `.po` is in Git and `*.mo` is ignored.
+
+```sh
+uv run python tools/compile_translations.py          # writes the .mo beside the .po
+uv run python tools/compile_translations.py --check  # reports and writes nothing
+```
+
+Run the compiler after `uv sync` and after every catalogue edit, then restart a
+running server so it reloads the new `.mo`. `--check` writes nothing and fails on
+a fuzzy, untranslated or placeholder-mismatched entry, on a plural entry missing
+one of the forms the catalogue's own `Plural-Forms` header requires, and on a
+translation that swaps a `%(name)s` placeholder for a `{name}` field; CI runs it,
+and the build compiles the catalogue with the same refusal.
+`tests/test_translations.py` extracts every marked message from the Python and the
+templates and fails when one has no Swedish translation, when the catalogue
+carries an entry the source no longer marks, or when a `gettext` call takes its
+message from a variable, which would hide the string from the extraction. Adding
+a translated string means adding its entry to the `.po`. The suite compiles the
+catalogue into a temporary directory of its own, so `uv run pytest -q` renders
+Swedish from a clean checkout without a local `.mo`.
 
 `tests/rendering/` holds the server-rendered page checks: they drive Django's test
 client and assert on the HTML, so they cover templates and context, not JavaScript.
@@ -83,7 +117,9 @@ docker compose -f compose.development.yaml up --build
 ```
 
 Rebuild after a dependency change so the seeded virtualenv is refreshed from the
-image.
+image. It also compiles the translation catalogue at startup, after the bind mount
+has put your working copy at `/app`, so an edited `.po` needs a restart and no
+rebuild.
 
 ## Reports benchmark
 

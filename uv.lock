@@ -115,6 +115,15 @@ wheels = [
 ]
 
 [[package]]
+name = "polib"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/10/9a/79b1067d27e38ddf84fe7da6ec516f1743f31f752c6122193e7bce38bdbf/polib-1.2.0.tar.gz", hash = "sha256:f3ef94aefed6e183e342a8a269ae1fc4742ba193186ad76f175938621dbfc26b", size = 161658, upload-time = "2023-02-23T17:53:56.873Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6b/99/45bb1f9926efe370c6dbe324741c749658e44cb060124f28dad201202274/polib-1.2.0-py2.py3-none-any.whl", hash = "sha256:1c77ee1b81feb31df9bca258cbc58db1bbb32d10214b173882452c73af06d62d", size = 20634, upload-time = "2023-02-23T17:53:59.919Z" },
+]
+
+[[package]]
 name = "pydantic"
 version = "2.14.3"
 source = { registry = "https://pypi.org/simple" }
@@ -259,6 +268,7 @@ dependencies = [
     { name = "django" },
     { name = "django-axes", extra = ["ipware"] },
     { name = "django-ninja" },
+    { name = "polib" },
     { name = "waitress" },
     { name = "whitenoise" },
 ]
@@ -275,6 +285,7 @@ requires-dist = [
     { name = "django", specifier = ">=5.2.8,<5.3" },
     { name = "django-axes", extras = ["ipware"], specifier = ">=9.1,<10" },
     { name = "django-ninja", specifier = ">=1.4,<2" },
+    { name = "polib", specifier = ">=1.2,<2" },
     { name = "waitress", specifier = ">=3,<4" },
     { name = "whitenoise", specifier = ">=6,<8" },
 ]

@@ -1,38 +1,38 @@
 {% extends "base.html" %}
-{% load assets %}
-{% block title %}Upload — strong-data{% endblock %}
+{% load assets i18n l10n %}
+{% block title %}{% translate "Upload" %} — strong-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'workouts/upload.js' %}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>Upload a Strong CSV export</h1>
-  <p class="lede">Parse the export and review it before anything is written to your account.</p>
+  <h1>{% translate "Upload a Strong CSV export" %}</h1>
+  <p class="lede">{% translate "Parse the export and review it before anything is written to your account." %}</p>
 </div>
 
 <div class="card">
   <form method="post" enctype="multipart/form-data" class="form"
         data-upload-form
-        data-max-bytes="{{ max_upload_bytes }}"
+        data-max-bytes="{{ max_upload_bytes|unlocalize }}"
         data-too-large="{{ too_large_message }}">
     {% csrf_token %}
     <div class="dropzone" data-dropzone>
-      <p class="dropzone-hint">Drag a CSV export here, or choose a file below.</p>
+      <p class="dropzone-hint">{% translate "Drag a CSV export here, or choose a file below." %}</p>
       {% include "partials/field.html" with field=form.csv_file force_invalid=too_large client_error=True %}
     </div>
     <noscript>
       <div class="actions">
-        <button class="btn btn-primary" type="submit">Preview</button>
+        <button class="btn btn-primary" type="submit">{% translate "Preview" %}</button>
       </div>
     </noscript>
   </form>
 
   <details class="export-help">
-    <summary>How to export from Strong</summary>
+    <summary>{% translate "How to export from Strong" %}</summary>
     <ol>
-      <li>Open the Strong app and go to your profile or its settings screen.</li>
-      <li>Choose <em>Export workouts</em> (some versions label it <em>Export data</em>).</li>
-      <li>Save the CSV file, then choose it above to see the preview.</li>
+      <li>{% translate "Open the Strong app and go to your profile or its settings screen." %}</li>
+      <li>{% blocktranslate trimmed %}Choose <em>Export workouts</em> (some versions label it <em>Export data</em>).{% endblocktranslate %}</li>
+      <li>{% translate "Save the CSV file, then choose it above to see the preview." %}</li>
     </ol>
   </details>
 </div>

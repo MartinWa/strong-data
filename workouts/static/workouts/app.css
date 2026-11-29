@@ -263,7 +263,8 @@ pre code {
   margin-left: auto;
 }
 
-.theme-toggle {
+.theme-toggle,
+.account-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -277,12 +278,14 @@ pre code {
   cursor: pointer;
 }
 
-.theme-toggle:hover {
+.theme-toggle:hover,
+.account-toggle:hover {
   background: var(--surface-2);
   color: var(--text);
 }
 
-.theme-toggle .icon {
+.theme-toggle .icon,
+.account-toggle .icon {
   width: 1.15rem;
   height: 1.15rem;
   fill: none;
@@ -290,6 +293,107 @@ pre code {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.account-toggle {
+  anchor-name: --account-button;
+}
+
+.account-menu {
+  position: fixed;
+  inset: 4.25rem 1.25rem auto auto;
+  margin: 0;
+  inline-size: min(18rem, calc(100dvw - 2.5rem));
+  max-block-size: calc(100dvh - 6rem);
+  overflow: auto;
+  padding: 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+@supports (anchor-name: --account-button) {
+  .account-menu {
+    position-anchor: --account-button;
+    inset: auto;
+    top: anchor(bottom);
+    right: anchor(right);
+    margin-block-start: 0.5rem;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+.account-name {
+  margin: 0 0 0.45rem;
+  padding: 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.account-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-link {
+  display: block;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.5rem;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.account-link:hover {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+
+.account-link.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.language-form {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+}
+
+.language-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.language-form select {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.account-menu .logout {
+  margin: 0.5rem 0 0;
+}
+
+.account-menu .logout .btn {
+  width: 100%;
 }
 
 .theme-icon-moon {
@@ -325,11 +429,6 @@ main.container {
   flex-wrap: wrap;
   padding-top: 1rem;
   padding-bottom: 1rem;
-}
-
-.footer-links {
-  display: flex;
-  gap: 1rem;
 }
 
 .footer-brand {
@@ -2131,7 +2230,7 @@ a.pager-page:hover {
     color: var(--muted);
   }
 
-  .table-cards td[data-label="Name"] {
+  .table-cards td.token-name {
     font-weight: 600;
   }
 

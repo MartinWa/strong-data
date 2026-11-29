@@ -88,11 +88,19 @@ def test_the_toggle_is_hidden_until_javascript_can_drive_it(client):
 
     assert re.search(
         r'<button class="theme-toggle" type="button" data-theme-toggle '
-        r'aria-pressed="false" hidden>',
+        r'aria-pressed="false" data-label-dark="Switch to dark theme" '
+        r'data-label-light="Switch to light theme" hidden>',
         content,
     )
     assert ">Dark theme</span>" in content
     assert 'src="/static/workouts/theme.js"' in content
+
+
+def test_the_tooltip_label_comes_from_the_rendered_page():
+    script = read_static("workouts/theme.js")
+
+    assert "button.title = dark ? button.dataset.labelLight : button.dataset.labelDark;" in script
+    assert "Switch to" not in script
 
 
 @pytest.mark.django_db

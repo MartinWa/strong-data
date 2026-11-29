@@ -1,0 +1,1220 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: strong-data\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-29 12:26+0000\n"
+"PO-Revision-Date: 2026-11-29 12:26+0000\n"
+"Last-Translator: \n"
+"Language-Team: Swedish\n"
+"Language: sv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "%(change)s versus %(comparison)s"
+msgstr "%(change)s jämfört med %(comparison)s"
+
+msgid "%(count)s conflict kept as stored"
+msgid_plural "%(count)s conflicts kept as stored"
+msgstr[0] "%(count)s konflikt behölls som sparad"
+msgstr[1] "%(count)s konflikter behölls som sparade"
+
+msgid "%(count)s exercise"
+msgid_plural "%(count)s exercises"
+msgstr[0] "%(count)s övning"
+msgstr[1] "%(count)s övningar"
+
+msgid "%(count)s session"
+msgid_plural "%(count)s sessions"
+msgstr[0] "%(count)s pass"
+msgstr[1] "%(count)s pass"
+
+msgid "%(count)s set"
+msgid_plural "%(count)s sets"
+msgstr[0] "%(count)s set"
+msgstr[1] "%(count)s set"
+
+msgid "%(count)s skipped as already stored or repeated in the file"
+msgstr ""
+"%(count)s överhoppade eftersom de redan finns sparade eller upprepas i filen"
+
+msgid ""
+"%(date)s %(workout)s: %(stored)s min stored, %(minutes)s min in this file"
+msgstr "%(date)s %(workout)s: %(stored)s min sparat, %(minutes)s min i filen"
+
+msgid "%(date)s %(workout)s: no duration stored, %(minutes)s min in this file"
+msgstr ""
+"%(date)s %(workout)s: ingen varaktighet sparad, %(minutes)s min i filen"
+
+msgid "%(date)s: %(count)s session"
+msgid_plural "%(date)s: %(count)s sessions"
+msgstr[0] "%(date)s: %(count)s pass"
+msgstr[1] "%(date)s: %(count)s pass"
+
+msgid "%(date)s: no training"
+msgstr "%(date)s: ingen träning"
+
+msgid "%(day)s: %(n)s session, %(volume)s"
+msgid_plural "%(day)s: %(n)s sessions, %(volume)s"
+msgstr[0] "%(day)s: %(n)s pass, %(volume)s"
+msgstr[1] "%(day)s: %(n)s pass, %(volume)s"
+
+msgid "%(exercise)s → %(group)s saved."
+msgstr "%(exercise)s → %(group)s sparat."
+
+msgid "%(from)s %(from_year)s – %(to)s %(to_year)s"
+msgstr "%(from)s %(from_year)s – %(to)s %(to_year)s"
+
+msgid "%(from)s – %(to)s %(year)s"
+msgstr "%(from)s – %(to)s %(year)s"
+
+msgid "%(metric)s for %(exercise)s from %(period)s"
+msgstr "%(metric)s för %(exercise)s från %(period)s"
+
+msgid "%(metric)s per %(bucket)s for %(period)s"
+msgstr "%(metric)s per %(bucket)s för %(period)s"
+
+msgid "%(metric)s per %(bucket)s from %(period)s"
+msgstr "%(metric)s per %(bucket)s från %(period)s"
+
+msgid "%(n)s exercise"
+msgid_plural "%(n)s exercises"
+msgstr[0] "%(n)s övning"
+msgstr[1] "%(n)s övningar"
+
+msgid "%(n)s further groups folded into Other"
+msgstr "%(n)s grupper till har samlats i Övrigt"
+
+msgid "%(n)s groups"
+msgstr "%(n)s grupper"
+
+msgid "%(n)s row"
+msgid_plural "%(n)s rows"
+msgstr[0] "%(n)s rad"
+msgstr[1] "%(n)s rader"
+
+msgid "%(n)s row affected"
+msgid_plural "%(n)s rows affected"
+msgstr[0] "%(n)s rad berörd"
+msgstr[1] "%(n)s rader berörda"
+
+msgid "%(n)s session"
+msgid_plural "%(n)s sessions"
+msgstr[0] "%(n)s pass"
+msgstr[1] "%(n)s pass"
+
+msgid "%(n)s session already stored."
+msgid_plural "%(n)s sessions already stored."
+msgstr[0] "%(n)s pass redan sparat."
+msgstr[1] "%(n)s pass redan sparade."
+
+msgid "%(n)s session matching your filters."
+msgid_plural "%(n)s sessions matching your filters."
+msgstr[0] "%(n)s pass matchar filtren."
+msgstr[1] "%(n)s pass matchar filtren."
+
+msgid "%(n)s session stored for your account."
+msgid_plural "%(n)s sessions stored for your account."
+msgstr[0] "%(n)s pass sparat för ditt konto."
+msgstr[1] "%(n)s pass sparade för ditt konto."
+
+msgid "%(n)s set"
+msgid_plural "%(n)s sets"
+msgstr[0] "%(n)s set"
+msgstr[1] "%(n)s set"
+
+msgid "%(n)s set, %(more)s more"
+msgid_plural "%(n)s sets, %(more)s more"
+msgstr[0] "%(n)s set, %(more)s till"
+msgstr[1] "%(n)s set, %(more)s till"
+
+msgid "%(n)s stored set differs from this file; stored values are kept."
+msgid_plural ""
+"%(n)s stored sets differ from this file; stored values are kept."
+msgstr[0] ""
+"%(n)s sparat set skiljer sig från filen; de sparade värdena behålls."
+msgstr[1] ""
+"%(n)s sparade set skiljer sig från filen; de sparade värdena behålls."
+
+msgid "%(name)s was already revoked."
+msgstr "%(name)s var redan återkallad."
+
+msgid "%(period)s · %(n)s session · %(last)s"
+msgid_plural "%(period)s · %(n)s sessions · %(last)s"
+msgstr[0] "%(period)s · %(n)s pass · %(last)s"
+msgstr[1] "%(period)s · %(n)s pass · %(last)s"
+
+msgid "%(workout)s on %(date)s: %(n)s set"
+msgid_plural "%(workout)s on %(date)s: %(n)s sets"
+msgstr[0] "%(workout)s den %(date)s: %(n)s set"
+msgstr[1] "%(workout)s den %(date)s: %(n)s set"
+
+msgid "1 year"
+msgstr "1 år"
+
+msgid "12 weeks"
+msgstr "12 veckor"
+
+msgid "1RM (kg)"
+msgstr "1RM (kg)"
+
+msgid "4 weeks"
+msgstr "4 veckor"
+
+msgid "6 months"
+msgstr "6 månader"
+
+msgid ""
+"<strong>%(n)s</strong> training day · current streak %(current)s · longest "
+"%(longest)s"
+msgid_plural ""
+"<strong>%(n)s</strong> training days · current streak %(current)s · longest "
+"%(longest)s"
+msgstr[0] ""
+"<strong>%(n)s</strong> träningsdag · aktuell svit %(current)s · längsta "
+"%(longest)s"
+msgstr[1] ""
+"<strong>%(n)s</strong> träningsdagar · aktuell svit %(current)s · längsta "
+"%(longest)s"
+
+msgid "A token with this name already exists."
+msgstr "Det finns redan en token med det här namnet."
+
+msgid "Account"
+msgstr "Konto"
+
+msgid "Actions"
+msgstr "Åtgärder"
+
+msgid "active"
+msgstr "aktiv"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "All programs"
+msgstr "Alla program"
+
+msgid "All time"
+msgstr "Allt"
+
+msgid "Another import landed at the same time. Confirm again to merge."
+msgstr "En annan import kom in samtidigt. Bekräfta igen för att slå ihop."
+
+msgid "API reference"
+msgstr "API-referens"
+
+msgid "API tokens"
+msgstr "API-token"
+
+msgid "Apply"
+msgstr "Använd"
+
+msgid "Apr"
+msgstr "apr"
+
+msgid "Aug"
+msgstr "aug"
+
+msgid "Best lifts & PRs"
+msgstr "Bästa lyft och PR"
+
+msgid "Best set per rep count for %(exercise)s"
+msgstr "Bästa set per repsantal för %(exercise)s"
+
+msgid "Best set per session for %(exercise)s"
+msgstr "Bästa set per pass för %(exercise)s"
+
+msgid "Bodyweight"
+msgstr "Kroppsvikt"
+
+msgid "Cancel"
+msgstr "Avbryt"
+
+msgid "Change"
+msgstr "Byt"
+
+msgid "Changed (stored → file)"
+msgstr "Ändrat (sparat → filen)"
+
+msgid "Check the link, or log in to continue."
+msgstr "Kontrollera länken eller logga in för att fortsätta."
+
+msgid "Check the link, or start from your sessions."
+msgstr "Kontrollera länken eller börja från dina pass."
+
+msgid ""
+"Choose <em>Export workouts</em> (some versions label it <em>Export "
+"data</em>)."
+msgstr ""
+"Välj <em>Export workouts</em> (vissa versioner kallar det <em>Export "
+"data</em>)."
+
+msgid "Choose a muscle group."
+msgstr "Välj en muskelgrupp."
+
+msgid "Clear"
+msgstr "Rensa"
+
+msgid "Clear filter"
+msgstr "Rensa filtret"
+
+msgid "Clear filters"
+msgstr "Rensa filtren"
+
+msgid "Clear program"
+msgstr "Rensa program"
+
+msgid "Clients using %(name)s stop working immediately."
+msgstr "Klienter som använder %(name)s slutar fungera direkt."
+
+msgid "Confirm import"
+msgstr "Bekräfta import"
+
+msgid "Confirming adds %(n)s session and %(sets)s sets."
+msgid_plural "Confirming adds %(n)s sessions and %(sets)s sets."
+msgstr[0] "Bekräfta lägger till %(n)s pass och %(sets)s set."
+msgstr[1] "Bekräfta lägger till %(n)s pass och %(sets)s set."
+
+msgid "Confirming adds %(n)s session and 1 set."
+msgid_plural "Confirming adds %(n)s sessions and 1 set."
+msgstr[0] "Bekräfta lägger till %(n)s pass och 1 set."
+msgstr[1] "Bekräfta lägger till %(n)s pass och 1 set."
+
+msgid "Conflicts"
+msgstr "Konflikter"
+
+msgid "Consistency"
+msgstr "Kontinuitet"
+
+msgid "Copied"
+msgstr "Kopierat"
+
+msgid "Copy"
+msgstr "Kopiera"
+
+msgid ""
+"Copy it now. It cannot be recovered; replace a lost secret with a new token."
+msgstr ""
+"Kopiera den nu. Den kan inte återskapas; ersätt en förlorad hemlighet med en"
+" ny token."
+
+msgid "Create"
+msgstr "Skapa"
+
+msgid "Create a token"
+msgstr "Skapa en token"
+
+msgid "Create one below to read your data over the API."
+msgstr "Skapa en nedan för att läsa dina data via API:et."
+
+msgid "Created"
+msgstr "Skapad"
+
+msgid "Created %(name)s. Copy the secret now; it is shown only once."
+msgstr "Skapade %(name)s. Kopiera hemligheten nu; den visas bara en gång."
+
+msgid "CSV export contains no importable rows"
+msgstr "CSV-exporten innehåller inga importerbara rader"
+
+msgid "CSV export exceeds the %(detail)s"
+msgstr "CSV-exporten är större än tillåtet: %(detail)s"
+
+msgid "CSV export must be 10 MB or smaller. Choose a smaller file."
+msgstr "CSV-exporten får vara högst 10 MB. Välj en mindre fil."
+
+msgid "CSV file is empty"
+msgstr "CSV-filen är tom"
+
+msgid "CSV line %(lines)s"
+msgid_plural "CSV lines %(lines)s"
+msgstr[0] "CSV-rad %(lines)s"
+msgstr[1] "CSV-rader %(lines)s"
+
+msgid "CSV line %(lines)s, and %(more)s more"
+msgid_plural "CSV lines %(lines)s, and %(more)s more"
+msgstr[0] "CSV-rad %(lines)s och %(more)s till"
+msgstr[1] "CSV-rader %(lines)s och %(more)s till"
+
+msgid "Cumulative volume"
+msgstr "Kumulativ volym"
+
+msgid "Cumulative volume at each month end"
+msgstr "Kumulativ volym vid varje månadsslut"
+
+msgid "Cumulative volume by month"
+msgstr "Kumulativ volym per månad"
+
+msgid "Cumulative volume for %(years)s"
+msgstr "Kumulativ volym för %(years)s"
+
+msgid "Custom groups"
+msgstr "Anpassade grupper"
+
+msgid "Custom…"
+msgstr "Anpassat…"
+
+msgid "Dark theme"
+msgstr "Mörkt tema"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Date range"
+msgstr "Datumintervall"
+
+msgid "day"
+msgstr "dag"
+
+msgid "Day"
+msgstr "Dag"
+
+msgid "Dec"
+msgstr "dec"
+
+msgid "Delete"
+msgstr "Radera"
+
+msgid "Delete all sessions"
+msgstr "Radera alla pass"
+
+msgid "Delete this session"
+msgstr "Radera det här passet"
+
+msgid "Delete token"
+msgstr "Radera token"
+
+msgid "Deleted %(name)s. %(exercises)s reverted to the guessed group."
+msgstr ""
+"Raderade %(name)s. %(exercises)s återställdes till den gissade gruppen."
+
+msgid "Deleted %(name)s. That name can be used again."
+msgstr "Raderade %(name)s. Namnet kan användas igen."
+
+msgid "Deleted %(session)s (%(sets)s)."
+msgstr "Raderade %(session)s (%(sets)s)."
+
+msgid "Deleted %(session)s (%(sets)s). No undo backup was kept."
+msgstr "Raderade %(session)s (%(sets)s). Ingen ångrakopia sparades."
+
+msgid "Deleted %(sessions)s and %(sets)s."
+msgstr "Raderade %(sessions)s och %(sets)s."
+
+msgid "Deleted %(stamp)s"
+msgstr "Raderat %(stamp)s"
+
+msgid "down %(percent)s percent"
+msgstr "ned %(percent)s procent"
+
+msgid "down %(value)s"
+msgstr "ned %(value)s"
+
+msgid "Drag a CSV export here, or choose a file below."
+msgstr "Dra en CSV-export hit eller välj en fil nedan."
+
+msgid "Duration (min)"
+msgstr "Varaktighet (min)"
+
+msgid "Est. 1RM"
+msgstr "Uppsk. 1RM"
+
+msgid "Est. 1RM (kg)"
+msgstr "Uppsk. 1RM (kg)"
+
+msgid "Estimated 1RM"
+msgstr "Uppskattat 1RM"
+
+msgid "Exercise"
+msgstr "Övning"
+
+msgid "Exercise name"
+msgstr "Övningens namn"
+
+msgid "Exercises"
+msgstr "Övningar"
+
+msgid "expired"
+msgstr "utgången"
+
+msgid "Expires at"
+msgstr "Går ut"
+
+msgid "Expiry"
+msgstr "Går ut"
+
+msgid "Expiry must be in the future."
+msgstr "Utgångsdatumet måste ligga i framtiden."
+
+msgid "Feb"
+msgstr "feb"
+
+msgid "Filter"
+msgstr "Filtrera"
+
+msgid "Filter exercises"
+msgstr "Filtrera övningar"
+
+msgid "Filter sessions"
+msgstr "Filtrera pass"
+
+msgid "First recorded"
+msgstr "Första noteringen"
+
+msgid "Focus year"
+msgstr "Fokusår"
+
+msgid "Fri"
+msgstr "fre"
+
+msgid "From"
+msgstr "Från"
+
+msgid "Full year volume"
+msgstr "Volym hela året"
+
+msgid "Go to sessions"
+msgstr "Gå till passen"
+
+msgid ""
+"Groups you named yourself. Deleting one reverts the exercises that use it to"
+" the guessed group; built-in groups are not listed."
+msgstr ""
+"Grupper du namngav själv. Raderar du en återgår övningarna som använder den "
+"till den gissade gruppen; inbyggda grupper listas inte."
+
+msgid "Hide password"
+msgstr "Dölj lösenordet"
+
+msgid "Hours"
+msgstr "Timmar"
+
+msgid "How to export from Strong"
+msgstr "Så exporterar du från Strong"
+
+msgid "Import a CSV first, then create a token to read it over the API."
+msgstr ""
+"Importera en CSV först och skapa sedan en token för att läsa data via "
+"API:et."
+
+msgid ""
+"Import a CSV first; the guessed muscle groups appear here, ready to correct."
+msgstr ""
+"Importera en CSV först; de gissade muskelgrupperna visas här och är redo att"
+" rättas."
+
+msgid "Import a Strong CSV export to see reports here."
+msgstr "Importera en CSV-export från Strong för att se rapporter här."
+
+msgid "Imported %(sessions)s and %(sets)s."
+msgstr "Importerade %(sessions)s och %(sets)s."
+
+msgid "Imported %(sessions)s and %(sets)s. (%(notes)s)"
+msgstr "Importerade %(sessions)s och %(sets)s. (%(notes)s)"
+
+msgid "Importing…"
+msgstr "Importerar…"
+
+msgid "in progress"
+msgstr "pågår"
+
+msgid "Invalid CSV: %(detail)s"
+msgstr "Ogiltig CSV: %(detail)s"
+
+msgid "Jan"
+msgstr "jan"
+
+msgid "Jul"
+msgstr "jul"
+
+msgid "Jun"
+msgstr "jun"
+
+msgid "Language"
+msgstr "Språk"
+
+msgid "last session %(days)s day ago"
+msgid_plural "last session %(days)s days ago"
+msgstr[0] "senaste passet %(days)s dag sedan"
+msgstr[1] "senaste passet %(days)s dagar sedan"
+
+msgid "last session today"
+msgstr "senaste passet idag"
+
+msgid "last session yesterday"
+msgstr "senaste passet igår"
+
+msgid "Less"
+msgstr "Mindre"
+
+msgid "Line: 4-period moving average."
+msgstr "Linje: glidande medelvärde över 4 perioder."
+
+msgid "Log in"
+msgstr "Logga in"
+
+msgid "Log out"
+msgstr "Logga ut"
+
+msgid "Main"
+msgstr "Huvudmeny"
+
+msgid "Mar"
+msgstr "mar"
+
+msgid "Max reps"
+msgstr "Max reps"
+
+msgid "May"
+msgstr "maj"
+
+msgid "Missing required CSV headers: %(detail)s"
+msgstr "Obligatoriska CSV-rubriker saknas: %(detail)s"
+
+msgid "Mon"
+msgstr "mån"
+
+msgid "month"
+msgstr "månad"
+
+msgid "Month"
+msgstr "Månad"
+
+msgid "More"
+msgstr "Mer"
+
+msgid ""
+"Most recent first. Undo is available until you sign out, the backup expires,"
+" or the container restarts."
+msgstr ""
+"Senaste först. Ångra går att använda tills du loggar ut, säkerhetskopian går"
+" ut eller containern startas om."
+
+msgid "Muscle balance"
+msgstr "Muskelbalans"
+
+msgid "Muscle group"
+msgstr "Muskelgrupp"
+
+msgid "Muscle group for %(exercise)s"
+msgstr "Muskelgrupp för %(exercise)s"
+
+msgid "Muscles"
+msgstr "Muskelgrupper"
+
+msgid "Name"
+msgstr "Namn"
+
+msgid "Needed per week"
+msgstr "Behövs per vecka"
+
+msgid "New group"
+msgstr "Ny grupp"
+
+msgid "New group name"
+msgstr "Namn på ny grupp"
+
+msgid "New muscle group for %(exercise)s"
+msgstr "Ny muskelgrupp för %(exercise)s"
+
+msgid "NEW PR"
+msgstr "NYTT PB"
+
+msgid "Next"
+msgstr "Nästa"
+
+msgid "No bodyweight sets in this period."
+msgstr "Inga kroppsviktsset i den här perioden."
+
+msgid "No changes to save."
+msgstr "Inga ändringar att spara."
+
+msgid "No completed training years to compare yet."
+msgstr "Inga avslutade träningsår att jämföra än."
+
+msgid "No exercise uses %(name)s."
+msgstr "Ingen övning använder %(name)s."
+
+msgid "No exercises imported yet."
+msgstr "Inga övningar importerade än."
+
+msgid "No exercises match “%(query)s”."
+msgstr "Inga övningar matchar ”%(query)s”."
+
+msgid "No sessions in %(period)s for %(program)s."
+msgstr "Inga pass i %(period)s för %(program)s."
+
+msgid "No sessions in %(period)s."
+msgstr "Inga pass i %(period)s."
+
+msgid "No sessions match these filters."
+msgstr "Inga pass matchar filtren."
+
+msgid "no sessions yet"
+msgstr "inga pass än"
+
+msgid "No sessions yet."
+msgstr "Inga pass än."
+
+msgid "No sets for %(exercise)s in %(period)s."
+msgstr "Inga set för %(exercise)s i %(period)s."
+
+msgid "No sets for %(exercise)s in this period."
+msgstr "Inga set för %(exercise)s i den här perioden."
+
+msgid "No sets in this period."
+msgstr "Inga set i den här perioden."
+
+msgid "No tokens yet."
+msgstr "Inga token än."
+
+msgid "No training days in the heatmap window."
+msgstr "Inga träningsdagar i värmekartans fönster."
+
+msgid "No training in this period."
+msgstr "Ingen träning i den här perioden."
+
+msgid "no value in %(comparison)s to compare"
+msgstr "inget värde i %(comparison)s att jämföra med"
+
+msgid "No volume in this period."
+msgstr "Ingen volym i den här perioden."
+
+msgid "No weighted sets in this period."
+msgstr "Inga viktade set i den här perioden."
+
+msgid "Not enough of the year has elapsed to project."
+msgstr "För lite av året har gått för att göra en prognos."
+
+msgid "Not found"
+msgstr "Hittades inte"
+
+msgid "Note"
+msgstr "Anteckning"
+
+msgid ""
+"Nothing has been written yet. Check the summary and the warnings, then "
+"confirm at the bottom of the page."
+msgstr ""
+"Inget har skrivits än. Kontrollera sammanställningen och varningarna och "
+"bekräfta sedan längst ned på sidan."
+
+msgid "Nothing is stored for your account yet, so nothing will be deleted."
+msgstr "Inget är sparat för ditt konto än, så inget raderas."
+
+msgid "Nothing stored is deleted. Muscle-group corrections are kept."
+msgstr "Inget sparat raderas. Muskelgruppskorrigeringar behålls."
+
+msgid "Nov"
+msgstr "nov"
+
+msgid "Oct"
+msgstr "okt"
+
+msgid ""
+"One row per imported exercise name, %(per_page)s per page. Saving applies "
+"the group to all of that exercise's sets and only touches the rows shown; "
+"corrections survive re-imports. Pick a group, or choose Custom… to name a "
+"new one."
+msgstr ""
+"En rad per importerat övningsnamn, %(per_page)s per sida. När du sparar "
+"används gruppen för alla set i den övningen och bara de visade raderna "
+"ändras; korrigeringar överlever ny import. Välj en grupp eller Anpassat… för"
+" att namnge en ny."
+
+msgid "Open the Strong app and go to your profile or its settings screen."
+msgstr ""
+"Öppna Strong-appen och gå till din profil eller dess inställningssida."
+
+msgid "Optional. The token stops working after this time."
+msgstr "Valfritt. Token slutar fungera efter den här tidpunkten."
+
+msgid "Other"
+msgstr "Övrigt"
+
+msgid "Page %(number)s"
+msgstr "Sida %(number)s"
+
+msgid "Page not found"
+msgstr "Sidan hittades inte"
+
+msgid "Pagination"
+msgstr "Bläddring"
+
+msgid ""
+"Parse the export and review it before anything is written to your account."
+msgstr "Tolka exporten och granska den innan något skrivs till ditt konto."
+
+msgid "partial %(label)s, %(days)s of %(total)s days"
+msgstr "delvis %(label)s, %(days)s av %(total)s dagar"
+
+msgid "Password"
+msgstr "Lösenord"
+
+msgid "Per week"
+msgstr "Per vecka"
+
+msgid "Period"
+msgstr "Period"
+
+msgid "Pick from the list"
+msgstr "Välj från listan"
+
+msgid "Prefix"
+msgstr "Prefix"
+
+msgid "Press Ctrl+C"
+msgstr "Tryck Ctrl+C"
+
+msgid "Preview"
+msgstr "Förhandsgranska"
+
+msgid "Preview discarded. Nothing was imported."
+msgstr "Förhandsgranskningen kastades. Inget importerades."
+
+msgid "Preview import"
+msgstr "Förhandsgranska import"
+
+msgid "Previous"
+msgstr "Föregående"
+
+msgid "Program"
+msgstr "Program"
+
+msgid "Program %(program)s"
+msgstr "Program %(program)s"
+
+msgid "Projected year end"
+msgstr "Prognos för helåret"
+
+msgid "Projection"
+msgstr "Prognos"
+
+msgid "Really delete %(n)s session"
+msgid_plural "Really delete %(n)s sessions"
+msgstr[0] "Radera %(n)s pass på riktigt"
+msgstr[1] "Radera %(n)s pass på riktigt"
+
+msgid "Really delete this session (no undo)"
+msgstr "Radera det här passet på riktigt (går inte att ångra)"
+
+msgid "Really delete “%(group)s”"
+msgstr "Radera ”%(group)s” på riktigt"
+
+msgid "Recently deleted sessions"
+msgstr "Nyligen raderade pass"
+
+msgid "Record kind"
+msgstr "Typ av rekord"
+
+msgid "Records by reps"
+msgstr "Rekord per reps"
+
+msgid "Remember me"
+msgstr "Kom ihåg mig"
+
+msgid "Removes %(name)s permanently; the name becomes available again."
+msgstr "Tar bort %(name)s permanent; namnet blir ledigt igen."
+
+msgid ""
+"Removes all %(n)s session and their sets. Muscle-group corrections and API "
+"tokens are kept."
+msgid_plural ""
+"Removes all %(n)s sessions and their sets. Muscle-group corrections and API "
+"tokens are kept."
+msgstr[0] ""
+"Raderar alla %(n)s pass och deras set. Muskelgruppskorrigeringar och API-"
+"token behålls."
+msgstr[1] ""
+"Raderar alla %(n)s pass och deras set. Muskelgruppskorrigeringar och API-"
+"token behålls."
+
+msgid "Reports"
+msgstr "Rapporter"
+
+msgid "Reps"
+msgstr "Reps"
+
+msgid "Restored %(session)s with %(sets)s."
+msgstr "Återställde %(session)s med %(sets)s."
+
+msgid "Revoke"
+msgstr "Återkalla"
+
+msgid "Revoke %(name)s first; a working token cannot be deleted."
+msgstr "Återkalla %(name)s först; en fungerande token kan inte raderas."
+
+msgid "Revoke token"
+msgstr "Återkalla token"
+
+msgid "revoked"
+msgstr "återkallad"
+
+msgid "Revoked %(name)s. Clients using it stop working now."
+msgstr "Återkallade %(name)s. Klienter som använder den slutar fungera nu."
+
+msgid "RPE"
+msgstr "RPE"
+
+msgid "Same point last year"
+msgstr "Samma punkt i fjol"
+
+msgid "Sample sets"
+msgstr "Exempel på set"
+
+msgid "Sample sets in this export"
+msgstr "Exempel på set i den här exporten"
+
+msgid "Sat"
+msgstr "lör"
+
+msgid "Save all"
+msgstr "Spara alla"
+
+msgid "Save the CSV file, then choose it above to see the preview."
+msgstr ""
+"Spara CSV-filen och välj den sedan ovan för att se förhandsgranskningen."
+
+msgid "Saved %(count)s muscle groups."
+msgstr "Sparade %(count)s muskelgrupper."
+
+msgid "Search"
+msgstr "Sök"
+
+msgid "Secret for %(name)s — shown only once"
+msgstr "Hemlighet för %(name)s — visas bara en gång"
+
+msgid "Secret — shown only once"
+msgstr "Hemlighet — visas bara en gång"
+
+msgid "Sep"
+msgstr "sep"
+
+msgid "Server error"
+msgstr "Serverfel"
+
+msgid "Sessions"
+msgstr "Pass"
+
+msgid "Sessions in this export"
+msgstr "Pass i den här exporten"
+
+msgid "Sessions per weekday"
+msgstr "Pass per veckodag"
+
+msgid "Sessions, sets and volume per weekday for %(period)s"
+msgstr "Pass, set och volym per veckodag för %(period)s"
+
+msgid "Set"
+msgstr "Set"
+
+msgid "Set time"
+msgstr "Klockslag"
+
+msgid "Sets"
+msgstr "Set"
+
+msgid "Share of sets"
+msgstr "Andel set"
+
+msgid "Show all time"
+msgstr "Visa allt"
+
+msgid "Show password"
+msgstr "Visa lösenordet"
+
+msgid "Show the numbers"
+msgstr "Visa siffrorna"
+
+msgid ""
+"Showing %(shown)s of %(total)s sessions; confirming updates all of them."
+msgstr "Visar %(shown)s av %(total)s pass; bekräftar du uppdateras alla."
+
+msgid "Showing the newest %(shown)s of %(total)s sessions."
+msgstr "Visar de %(shown)s senaste av %(total)s pass."
+
+msgid "Skip to content"
+msgstr "Hoppa till innehållet"
+
+msgid "Skipping %(n)s set already stored or repeated in the file."
+msgid_plural "Skipping %(n)s sets already stored or repeated in the file."
+msgstr[0] "Hoppar över %(n)s set som redan är sparat eller upprepat i filen."
+msgstr[1] ""
+"Hoppar över %(n)s set som redan är sparade eller upprepade i filen."
+
+msgid "Something went wrong"
+msgstr "Något gick fel"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Stored sets that differ from this file"
+msgstr "Sparade set som skiljer sig från filen"
+
+msgid "Strength"
+msgstr "Styrka"
+
+msgid "Strong CSV export"
+msgstr "CSV-export från Strong"
+
+msgid "Sun"
+msgstr "sön"
+
+msgid "Switch to dark theme"
+msgstr "Byt till mörkt tema"
+
+msgid "Switch to light theme"
+msgstr "Byt till ljust tema"
+
+msgid "That address does not match anything in this installation."
+msgstr "Adressen matchar inget i den här installationen."
+
+msgid "That group cannot be deleted."
+msgstr "Den gruppen kan inte raderas."
+
+msgid "That token was not found."
+msgstr "Token hittades inte."
+
+msgid ""
+"The best set at each rep count in this period, not the most recent set."
+msgstr ""
+"Det bästa setet vid varje repsantal i perioden, inte det senaste setet."
+
+msgid "The database was busy, please try again"
+msgstr "Databasen var upptagen, försök igen"
+
+msgid "The database was busy. Please try deleting the session again."
+msgstr "Databasen var upptagen. Försök radera passet igen."
+
+msgid "The database was busy. Please try restoring the session again."
+msgstr "Databasen var upptagen. Försök återställa passet igen."
+
+msgid "The file is not UTF-8 text."
+msgstr "Filen är inte UTF-8-text."
+
+msgid ""
+"The first %(shown)s of %(total)s sets, newest session first and grouped by "
+"exercise. Confirming imports all of them."
+msgstr ""
+"De första %(shown)s av %(total)s set, senaste passet först och grupperade "
+"per övning. Bekräftar du importeras alla."
+
+msgid ""
+"The JSON API is read-only and authenticated with a bearer token. Only a hash"
+" and an 8-character prefix are stored."
+msgstr ""
+"JSON-API:et är skrivskyddat och autentiseras med en bearer-token. Endast en "
+"hash och ett 8 tecken långt prefix sparas."
+
+msgid "the previous %(range)s"
+msgstr "föregående %(range)s"
+
+msgid "the previous full year (%(year)s)"
+msgstr "föregående helår (%(year)s)"
+
+msgid "the previous period"
+msgstr "föregående period"
+
+msgid ""
+"The undo backup cannot be restored yet: the combined volume is out of range."
+" Remove the overlapping session and try again; the backup is kept until it "
+"expires."
+msgstr ""
+"Ångrakopian kan inte återställas än: den sammanlagda mängden ligger utanför "
+"tillåtet intervall. Ta bort det överlappande passet och försök igen; kopian "
+"sparas till den går ut."
+
+msgid "The undo backup could not be read."
+msgstr "Ångrakopian kunde inte läsas."
+
+msgid "The undo backup could not be written, so the session was not deleted."
+msgstr "Ångrakopian kunde inte skrivas, så passet raderades inte."
+
+msgid "The undo backup expired or was not found."
+msgstr "Ångrakopian har gått ut eller hittades inte."
+
+msgid "The upload could not be stored. Try again."
+msgstr "Uppladdningen kunde inte sparas. Försök igen."
+
+msgid "There is nothing to undo."
+msgstr "Det finns inget att ångra."
+
+msgid ""
+"These rows were adjusted or skipped. The rest of the file still imports."
+msgstr ""
+"De här raderna justerades eller hoppades över. Resten av filen importeras "
+"fortfarande."
+
+msgid ""
+"These sessions are stored with a shorter or empty duration. Confirming keeps"
+" the longer value from this file."
+msgstr ""
+"De här passen är sparade med kortare eller ingen varaktighet. Bekräftar du "
+"behålls det längre värdet från filen."
+
+msgid ""
+"These sets exist in the file and in storage with different values. The "
+"stored values are kept."
+msgstr ""
+"De här seten finns både i filen och i lagringen med olika värden. De sparade"
+" värdena behålls."
+
+msgid "This file ends %(ends)s; you already have data through %(through)s."
+msgstr "Filen slutar %(ends)s; du har redan data till och med %(through)s."
+
+msgid "This is your first import."
+msgstr "Det här är din första import."
+
+msgid ""
+"This page could not be rendered. The error is recorded in the server log."
+msgstr "Sidan kunde inte renderas. Felet finns i serverloggen."
+
+msgid "This preview expired. Upload the CSV again."
+msgstr "Förhandsgranskningen har gått ut. Ladda upp CSV-filen igen."
+
+msgid "This preview is stale. Upload the CSV again."
+msgstr "Förhandsgranskningen är inaktuell. Ladda upp CSV-filen igen."
+
+msgid "This year vs previous"
+msgstr "I år jämfört med tidigare"
+
+msgid "Thu"
+msgstr "tors"
+
+msgid "Time"
+msgstr "Tid"
+
+msgid "To"
+msgstr "Till"
+
+msgid "Tokens"
+msgstr "Token"
+
+msgid "Top weight"
+msgstr "Tyngsta vikt"
+
+msgid "Training days"
+msgstr "Träningsdagar"
+
+msgid "Training days in the heatmap window"
+msgstr "Träningsdagar i värmekartans fönster"
+
+msgid "Training heatmap for %(period)s"
+msgstr "Träningsvärmekarta för %(period)s"
+
+msgid "Training load"
+msgstr "Träningsbelastning"
+
+msgid "Training load metric"
+msgstr "Mått för träningsbelastning"
+
+msgid "Training time"
+msgstr "Träningstid"
+
+msgid "Training totals, trends and records from your imported workouts."
+msgstr "Träningstotaler, trender och rekord från dina importerade pass."
+
+msgid "Try again, or log in to continue."
+msgstr "Försök igen eller logga in för att fortsätta."
+
+msgid "Try again, or start from your sessions."
+msgstr "Försök igen eller börja från dina pass."
+
+msgid "Tue"
+msgstr "tis"
+
+msgid "Type a name for the new group."
+msgstr "Ange ett namn för den nya gruppen."
+
+msgid "unchanged"
+msgstr "oförändrat"
+
+msgid "Undo delete of %(session)s"
+msgstr "Ångra radering av %(session)s"
+
+msgid "up %(percent)s percent"
+msgstr "upp %(percent)s procent"
+
+msgid "up %(value)s"
+msgstr "upp %(value)s"
+
+msgid "Up to 10 MB. Nothing is written until you confirm on the next page."
+msgstr "Upp till 10 MB. Inget skrivs förrän du bekräftar på nästa sida."
+
+msgid "Update available"
+msgstr "Uppdatering tillgänglig"
+
+msgid "Upload"
+msgstr "Importera"
+
+msgid "Upload a CSV export"
+msgstr "Importera en CSV-export"
+
+msgid "Upload a Strong CSV export"
+msgstr "Importera en Strong CSV-export"
+
+msgid "Upload CSV export"
+msgstr "Importera CSV-export"
+
+msgid "Value"
+msgstr "Värde"
+
+msgid "Versus the year before"
+msgstr "Mot året innan"
+
+msgid "Volume"
+msgstr "Volym"
+
+msgid "Volume (kg)"
+msgstr "Volym (kg)"
+
+msgid "Warnings"
+msgstr "Varningar"
+
+msgid "Wed"
+msgstr "ons"
+
+msgid "week"
+msgstr "vecka"
+
+msgid "Week of %(day)s %(month)s %(year)s"
+msgstr "Vecka med start %(day)s %(month)s %(year)s"
+
+msgid "Weekday numbers"
+msgstr "Siffror per veckodag"
+
+msgid "Weight (kg)"
+msgstr "Vikt (kg)"
+
+msgid "Workout"
+msgstr "Pass"
+
+msgid "Workout or exercise"
+msgstr "Pass eller övning"
+
+msgid "year"
+msgstr "år"
+
+msgid "Year"
+msgstr "År"
+
+msgid "Year to date"
+msgstr "Hittills i år"
+
+msgid "Yearly totals"
+msgstr "Årstotaler"
+
+msgid "Your administrator creates accounts. There is no open registration."
+msgstr "Din administratör skapar konton. Det finns ingen öppen registrering."
+
+msgid "Your imported workouts appear here, newest first."
+msgstr "Dina importerade pass visas här, nyast först."
+
+msgid "Your preview expired or was not found. Upload the CSV again."
+msgstr ""
+"Din förhandsgranskning har gått ut eller hittades inte. Ladda upp CSV-filen "
+"igen."
+
+msgid "Your tokens"
+msgstr "Dina token"
