@@ -162,7 +162,7 @@ def build_page(request, items, count, limit, offset):
         params.pop("offset", None)
         params.setdefault("limit", [str(limit)])
         params["offset"] = [str(new_offset)]
-        return quote(request.path, safe="/%:@!$&'()*+,;=~") + "?" + urlencode(params, doseq=True)
+        return quote(request.path, safe="/:@!$&'()*+,;=~") + "?" + urlencode(params, doseq=True)
 
     return {
         "items": items,

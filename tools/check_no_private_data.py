@@ -58,8 +58,7 @@ CONTENT_PATTERNS = (
         EXPORT_ROW_LABEL,
         re.compile(
             r"^(?:Date,Workout Name,(?:Duration,)?Exercise Name,Set Order,Weight,Reps"
-            r"|\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?,[^,]*,"
-            r"(?:\d+[hm][^,]*)?,[^,]*,\d+,[^,]*,\d+,)"
+            r"|\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?,(?:[^,]*,){4})"
         ),
     ),
     ("private key block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
@@ -172,8 +171,9 @@ def line_findings(path: str, line_number: int, line: bytes) -> list[str]:
     if ALLOW_MARKER in text:
         return []
     findings = []
+    variants = [text, text.replace('"', "")] if '"' in text else [text]
     for label, pattern in CONTENT_PATTERNS:
-        if not pattern.search(text):
+        if not any(pattern.search(variant) for variant in variants):
             continue
         findings.append(f"{path}:{line_number}: {label}")
     if has_reportable_email(text):

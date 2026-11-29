@@ -3,6 +3,7 @@ import threading
 import time
 from datetime import date, timedelta
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.core.management import call_command
@@ -111,6 +112,46 @@ def test_purge_stale_tolerates_a_missing_directory(pending_root):
     assert pending.purge_stale() == 0
 
     assert not pending_root.exists()
+
+
+def test_purge_stale_never_touches_files_the_app_did_not_create(pending_root):
+    pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
+    pending_root.mkdir(parents=True, exist_ok=True)
+    foreign = [
+        pending_root / "strong.sqlite3",
+        pending_root / "strong.sqlite3-wal",
+        pending_root / "strong.sqlite3-shm",
+        pending_root / "nightly.backup",
+        pending_root / "notes.txt",
+    ]
+    expired = time.time() - pending.PENDING_TTL_SECONDS - 60
+    for path in foreign:
+        path.write_text("kept\n", encoding="utf-8")
+        os.utime(path, (expired, expired))
+    for suffix in ("csv", "json"):
+        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+
+    assert pending.purge_stale() == 2
+
+    assert sorted(path.name for path in pending_root.iterdir()) == sorted(
+        [
+            "strong.sqlite3",
+            "strong.sqlite3-wal",
+            "strong.sqlite3-shm",
+            "nightly.backup",
+            "notes.txt",
+        ]
+    )
+
+
+def test_an_existing_pending_directory_is_not_chmodded(pending_root, monkeypatch):
+    pending_root.mkdir(parents=True)
+    chmodded = []
+    monkeypatch.setattr(Path, "chmod", lambda self, mode, **kwargs: chmodded.append((self, mode)))
+
+    pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
+
+    assert all(target != pending_root for target, _mode in chmodded)
 
 
 def test_start_sweeper_is_opt_in(pending_root):

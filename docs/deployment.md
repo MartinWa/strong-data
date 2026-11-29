@@ -57,7 +57,7 @@ refuses to start when `STRONG_SECRET_KEY` is missing or still the placeholder fr
 | `STRONG_CSRF_TRUSTED_ORIGINS` | empty | Comma-separated `https://` origins, only needed if the proxy rewrites the `Host` header. |
 | `STRONG_UPDATE_CHECK` | `true` | Lets the footer ask GitHub for the latest stable release and show a dot when a newer one exists. Cached for six hours; never blocks page rendering. Set `false` for an installation that must make no outbound requests. |
 | `STRONG_PENDING_SWEEP_SECONDS` | `900` | How often the server deletes expired staged uploads and undo backups. `0` turns the background sweep off, for an installation that prefers an external `manage.py purge_pending` schedule. |
-| `STRONG_PENDING_DIR` | `/tmp/strong-data-pending` | Where staged uploads and undo backups live. The default is the container's tmpfs, so both vanish when the container is recreated; mount a volume here and point this at it to keep undo across upgrades. |
+| `STRONG_PENDING_DIR` | `/tmp/strong-data-pending` | Directory for staged uploads and undo backups. The default is the container's tmpfs, so both vanish when the container is recreated. To keep undo across upgrades, point this at a dedicated directory on the data volume, for example `/app/data/pending`, and create it owned by `PUID:PGID`. Never point it at the data root: the sweep only removes its own staged files, but nothing else belongs in that directory. |
 | `STRONG_UNDO_TTL_SECONDS` | `86400` | How long a deleted session can be restored. Ignored for stashes that the sweep has already removed. |
 | `STRONG_PORT` | `8000` | Listen port inside the container. Leave it alone: `compose.host-port.yaml` publishes container port 8000, and the production Compose file passes no value for it. |
 | `STRONG_DB_PATH` | `/app/data/strong.sqlite3` | Set by the image. Override only when you mount the database somewhere else. |
@@ -352,8 +352,10 @@ while accepting an upload.
 Undo backups expire after 24 hours and are rejected at restore time once expired.
 The same sweep removes their files. Both the lifetime and the staging directory are
 passed through by the production Compose file, so `STRONG_UNDO_TTL_SECONDS` and
-`STRONG_PENDING_DIR` can be set in `.env`; an installation that mounts a volume at
-`STRONG_PENDING_DIR` keeps its undo window across container recreation.
+`STRONG_PENDING_DIR` can be set in `.env`. The sweep deletes only files it created
+itself, named like `<import id>.csv`, `<import id>.json` and `undo/<stash id>.json`,
+and leaves every other entry alone, so an existing directory keeps its contents
+even if it holds more than staged uploads.
 
 Set `STRONG_PENDING_SWEEP_SECONDS=0` to disable the thread and sweep yourself:
 

@@ -745,6 +745,18 @@ def test_strong_export_without_its_header_is_reported(tmp_path):
     assert content_violations([str(sample)]) == [f"{sample}:1: Strong export row"]
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        b'"Date","Workout Name","Duration","Exercise Name","Set Order","Weight","Reps"\n',
+        b'"2026-01-05 07:00:00","Push Day","30m","Bench Press (Barbell)","1","80","5"\n',
+        b"2026-01-05 07:00:00,Push Day,30m,Pull Up,1,,,0,0,8\n",
+    ],
+)
+def test_strong_export_shapes_are_reported(line):
+    assert line_findings("notes.txt", 1, line) == ["notes.txt:1: Strong export row"]
+
+
 def test_strong_export_header_inside_a_test_literal_is_not_reported():
     line = b'HEADER = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\\n"\n'
 

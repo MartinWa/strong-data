@@ -19,6 +19,7 @@ SAMPLE_SET_LIMIT = 20
 WARNING_ROW_LIMIT = 20
 PREVIEW_SESSION_LIMIT = 200
 IMPORT_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{16,64}")
+STAGED_SUFFIXES = frozenset({".csv", ".json"})
 ROW_WARNING_PATTERN = re.compile(r"Row (\d+): (.+)")
 
 
@@ -31,9 +32,10 @@ def pending_dir() -> Path:
 
 def _ensure_dir() -> Path:
     base = pending_dir()
-    base.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with contextlib.suppress(OSError):
-        base.chmod(0o700)
+    if not base.exists():
+        base.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with contextlib.suppress(OSError):
+            base.chmod(0o700)
     return base
 
 
@@ -164,10 +166,18 @@ def purge_stale(
     return removed + _purge_files(undo_entries, time.time() - undo_ttl_seconds)
 
 
+def is_staged_file(path: Path) -> bool:
+    if path.is_dir():
+        return False
+    if path.suffix not in STAGED_SUFFIXES:
+        return False
+    return bool(IMPORT_ID_PATTERN.fullmatch(path.stem))
+
+
 def _purge_files(entries, cutoff: float) -> int:
     removed = 0
     for path in entries:
-        if path.is_dir():
+        if not is_staged_file(path):
             continue
         try:
             if path.stat().st_mtime < cutoff:

@@ -53,6 +53,7 @@ What a re-import does with changes you made in Strong:
 | --- | --- |
 | Added a workout or sets | They are added |
 | Edited a set (weight, reps, …) | The stored values win; the preview reports how many stored sets differ from the file |
+| A session in the file carries a longer duration | Training time for that session rises to the longer value; the preview lists each change before you confirm |
 | Deleted a workout | It stays stored — imports never delete. Use *Delete this session* inside the session on `/sessions/` (with undo), or *Delete all sessions* to remove everything |
 | Deleted or inserted a set mid-workout | The shifted sets import as extra rows |
 | Renamed an exercise or a workout | Its sets, or the whole session, import again as new rows; the old rows stay |

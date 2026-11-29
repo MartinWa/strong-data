@@ -119,6 +119,21 @@
   </div>
 </div>
 
+{% if comparison.duration_changes %}
+<div class="card">
+  <div class="card-head">
+    <h2>Training time</h2>
+    <span class="badge">{{ comparison.duration_changes|length }}</span>
+  </div>
+  <p class="muted small">These sessions are stored with a shorter duration. Confirming keeps the longer value from this file.</p>
+  <ul class="warning-groups">
+    {% for change in comparison.duration_changes %}
+    <li class="warning-group">{{ change.session_date|isodate }} {{ change.workout_name }}: {{ change.stored|num }} min stored, {{ change.file|num }} min in this file</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
 {% if comparison.conflicts %}
 <div class="card">
   <div class="card-head">

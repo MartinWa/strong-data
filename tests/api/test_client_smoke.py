@@ -113,3 +113,28 @@ def test_consumer_can_discover_and_page_through_data(client):
         assert "generated_at" in body
 
     assert api.get("/summary", HTTP_AUTHORIZATION="").status_code == 401
+
+
+PERCENT_HEADER = (
+    "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE\n"
+)
+PERCENT_NAME = "Press %20 Test"
+
+
+@pytest.mark.django_db
+def test_continuations_survive_a_name_with_a_literal_percent(client):
+    user = get_user_model().objects.create_user(username="percent", password="x")
+    rows = "".join(
+        f"2026-01-05 09:0{order}:00,Push Day,54m,{PERCENT_NAME},{order},80,5,0,0,8\n"
+        for order in range(1, 5)
+    )
+    import_workouts_csv(user, PERCENT_HEADER + rows)
+    client.force_login(user)
+    secret = client.post(reverse("tokens"), {"name": "percent-reader"}).context["secret"]
+
+    api = ConsumerClient(client, secret)
+    encoded = quote(PERCENT_NAME, safe="")
+    sets = api.all_pages(f"/exercises/{encoded}/sets?limit=2")
+
+    assert [row["set_order"] for row in sets] == [1, 2, 3, 4]
+    assert {row["exercise"] for row in sets} == {PERCENT_NAME}

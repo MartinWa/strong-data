@@ -59,31 +59,45 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Refuse to overwrite an existing version
+      - name: Skip when the version is already published and complete
         id: overwrite
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
           EVENT_NAME: ${{ github.event_name }}
+          IMAGE: ${{ steps.release.outputs.image }}
         run: |
+          # A version may already exist because the other trigger ran first, or because
+          # a previous run stopped after publishing the index. Skipping is only safe
+          # when that publication finished, so completeness is checked before it.
           owner=${GITHUB_REPOSITORY%/*}
           package=${GITHUB_REPOSITORY#*/}
-          if gh api --paginate "users/${owner,,}/packages/container/${package,,}/versions" \
+          package_path="users/${owner,,}/packages/container/${package,,}"
+          if ! gh api --paginate "$package_path/versions" \
             --jq '.[].metadata.container.tags[]' > "$RUNNER_TEMP/image-tags" 2> "$RUNNER_TEMP/registry-error"; then
-            if grep -Fxq "$VERSION" "$RUNNER_TEMP/image-tags"; then
-              if [ "$EVENT_NAME" = release ]; then
-                echo "skip=true" >> "$GITHUB_OUTPUT"
-                echo "$VERSION was already published by the tag push; this release event has nothing to do." >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-              echo "Image version already exists; create a new release instead." >&2
-              exit 1
-            fi
-          else
             # Before the first publication, the package does not exist yet.
             grep -Fq '(HTTP 404)' "$RUNNER_TEMP/registry-error"
+            echo "The package does not exist yet; publishing $VERSION."
+            exit 0
           fi
+          if ! grep -Fxq "$VERSION" "$RUNNER_TEMP/image-tags"; then
+            echo "The tag $VERSION is not published yet."
+            exit 0
+          fi
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest.Digest}}' 2>/dev/null | tr -d '"')
+          attestations=0
+          if [ -n "$digest" ]; then
+            attestations=$(gh api "repos/$GITHUB_REPOSITORY/attestations/$digest" \
+              --jq '.attestations | length' 2>/dev/null || echo 0)
+          fi
+          visibility=$(gh api "$package_path" --jq .visibility 2>/dev/null || echo unknown)
+          if [ -n "$digest" ] && [ "${attestations:-0}" -gt 0 ] && [ "$visibility" = public ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "$VERSION is already published, attested and public; this $EVENT_NAME run has nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "$VERSION exists but is incomplete (digest=${digest:-none}, attestations=${attestations:-0}, visibility=$visibility); republishing it." >> "$GITHUB_STEP_SUMMARY"
       - name: Build the amd64 image by digest
         id: amd64
         if: ${{ steps.overwrite.outputs.skip != 'true' }}
