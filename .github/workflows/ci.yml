@@ -157,7 +157,7 @@ jobs:
             status=$(docker inspect --format '{{.State.Health.Status}}' strong-data-health)
             if [ "$status" = healthy ]; then break; fi
             if [ "$status" = unhealthy ]; then
-              echo "::error::the shipped image reports unhealthy"
+              echo "::error::the shipped image reports unhealthy on attempt $attempt"
               exit 1
             fi
             sleep 2
