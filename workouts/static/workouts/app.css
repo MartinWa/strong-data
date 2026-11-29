@@ -312,6 +312,10 @@ pre code {
   padding: 0;
 }
 
+.account-menu[hidden] {
+  display: none;
+}
+
 .account-name {
   margin: 0;
   padding: 0 0.35rem;
@@ -339,6 +343,7 @@ pre code {
   }
 
   .account-menu {
+    display: block;
     position: fixed;
     inset: 4.25rem 1.25rem auto auto;
     margin: 0;
@@ -350,6 +355,10 @@ pre code {
     border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
+  }
+
+  .account-menu[popover]:not(:popover-open) {
+    display: none;
   }
 
   .account-name {

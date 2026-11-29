@@ -146,12 +146,16 @@ def test_the_account_panel_degrades_to_links_in_flow_without_the_popover_api():
         ".account-menu .logout {\n    margin: 0.5rem 0 0;\n  }"
     )
     assert ".account-toggle[data-disclosure] {\n  display: inline-flex;\n}" in css
+    assert ".account-menu[hidden] {\n  display: none;\n}" in css
+    assert "  .account-menu[popover]:not(:popover-open) {\n    display: none;\n  }" in css
 
 
 def test_the_account_panel_wires_its_own_disclosure_when_popover_is_missing():
     script = read_static("workouts/account.js")
 
     assert 'typeof panel.showPopover === "function"' in script
+    assert "toggle.popoverTargetElement === panel" in script
+    assert 'panel.removeAttribute("popover")' in script
     assert 'toggle.setAttribute("data-disclosure", "")' in script
     assert 'toggle.setAttribute("aria-expanded", open ? "true" : "false")' in script
     assert 'event.key !== "Escape"' in script

@@ -3,10 +3,11 @@
   var panel = document.getElementById("account-menu");
   if (!toggle || !panel) return;
 
-  var supported =
-    typeof panel.showPopover === "function" && toggle.hasAttribute("popovertarget");
-  if (supported) return;
+  var hasApi = typeof panel.showPopover === "function";
+  var resolves = !("popoverTargetElement" in toggle) || toggle.popoverTargetElement === panel;
+  if (hasApi && resolves) return;
 
+  panel.removeAttribute("popover");
   panel.hidden = true;
   toggle.setAttribute("data-disclosure", "");
   toggle.setAttribute("aria-expanded", "false");

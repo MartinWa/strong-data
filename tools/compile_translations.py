@@ -31,18 +31,17 @@ def _plural_forms(catalogue: polib.POFile) -> int:
     return count if count > 0 else DEFAULT_PLURALS
 
 
-def _placeholders(text: str) -> tuple[frozenset[tuple[str, str, str]], int]:
+def _placeholders(text: str) -> tuple[frozenset[tuple[str, str, str]], tuple[str, ...]]:
     named = set()
-    positional = 0
+    positional = []
     for match in PLACEHOLDER.finditer(text):
         if match.group(1):
             named.add(("%", match.group(1), match.group(2)))
         elif match.group(3):
-            named.add(("%", "", match.group(3)))
-            positional += 1
+            positional.append(match.group(3))
         else:
             named.add(("{", match.group(4), ""))
-    return frozenset(named), positional
+    return frozenset(named), tuple(positional)
 
 
 def entry_problems(entry: polib.POEntry, plurals: int = DEFAULT_PLURALS) -> list[str]:
