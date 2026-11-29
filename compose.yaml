@@ -12,6 +12,8 @@ services:
       - STRONG_CSRF_TRUSTED_ORIGINS
       - STRONG_UPDATE_CHECK
       - STRONG_PENDING_SWEEP_SECONDS
+      - STRONG_PENDING_DIR
+      - STRONG_UNDO_TTL_SECONDS
     volumes:
       - ./data:/app/data
     restart: unless-stopped

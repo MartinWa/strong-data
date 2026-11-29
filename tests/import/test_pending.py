@@ -1,8 +1,10 @@
+import json
 import os
 import threading
 import time
 from datetime import date, timedelta
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.core.management import call_command
@@ -48,8 +50,8 @@ def test_saved_files_and_directory_are_private(pending_root):
     pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
 
     assert pending_root.stat().st_mode & 0o777 == 0o700
-    assert (pending_root / f"{IMPORT_ID}.csv").stat().st_mode & 0o777 == 0o600
-    assert (pending_root / f"{IMPORT_ID}.json").stat().st_mode & 0o777 == 0o600
+    assert (pending.staged_dir() / f"{IMPORT_ID}.csv").stat().st_mode & 0o777 == 0o600
+    assert (pending.staged_dir() / f"{IMPORT_ID}.json").stat().st_mode & 0o777 == 0o600
 
 
 @pytest.mark.parametrize(
@@ -72,14 +74,14 @@ def test_missing_files_load_as_none(pending_root):
 
 def test_corrupt_summary_loads_as_none(pending_root):
     pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
-    (pending_root / f"{IMPORT_ID}.json").write_text("{not json", encoding="utf-8")
+    (pending.staged_dir() / f"{IMPORT_ID}.json").write_text("{not json", encoding="utf-8")
 
     assert pending.load_summary(IMPORT_ID) is None
 
 
 def test_non_object_summary_loads_as_none(pending_root):
     pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
-    (pending_root / f"{IMPORT_ID}.json").write_text("5", encoding="utf-8")
+    (pending.staged_dir() / f"{IMPORT_ID}.json").write_text("5", encoding="utf-8")
 
     assert pending.load_summary(IMPORT_ID) is None
 
@@ -89,7 +91,8 @@ def test_discard_removes_both_files(pending_root):
 
     pending.discard(IMPORT_ID)
 
-    assert list(pending_root.iterdir()) == []
+    assert list(pending.staged_dir().iterdir()) == []
+    assert [path.name for path in pending_root.iterdir()] == ["staged"]
 
 
 def test_purge_stale_removes_only_expired_files(pending_root):
@@ -97,11 +100,11 @@ def test_purge_stale_removes_only_expired_files(pending_root):
     pending.save(OTHER_ID, SAMPLE, parse_workouts(SAMPLE))
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
     for suffix in ("csv", "json"):
-        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     assert pending.purge_stale() == 2
 
-    assert sorted(path.name for path in pending_root.iterdir()) == [
+    assert sorted(path.name for path in pending.staged_dir().iterdir()) == [
         f"{OTHER_ID}.csv",
         f"{OTHER_ID}.json",
     ]
@@ -111,6 +114,49 @@ def test_purge_stale_tolerates_a_missing_directory(pending_root):
     assert pending.purge_stale() == 0
 
     assert not pending_root.exists()
+
+
+def test_purge_stale_never_touches_files_the_app_did_not_create(pending_root):
+    pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
+    pending_root.mkdir(parents=True, exist_ok=True)
+    foreign = [
+        pending_root / "strong.sqlite3",
+        pending_root / "strong.sqlite3-wal",
+        pending_root / "strong.sqlite3-shm",
+        pending_root / "nightly.backup",
+        pending_root / "notes.txt",
+        pending_root / "strong-workout-export.csv",
+    ]
+    expired = time.time() - pending.PENDING_TTL_SECONDS - 60
+    for path in foreign:
+        path.write_text("kept\n", encoding="utf-8")
+        os.utime(path, (expired, expired))
+    for suffix in ("csv", "json"):
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
+
+    assert pending.purge_stale() == 2
+
+    assert sorted(path.name for path in pending_root.iterdir()) == sorted(
+        [
+            "strong.sqlite3",
+            "strong.sqlite3-wal",
+            "strong.sqlite3-shm",
+            "nightly.backup",
+            "notes.txt",
+            "strong-workout-export.csv",
+            "staged",
+        ]
+    )
+
+
+def test_an_existing_pending_directory_is_not_chmodded(pending_root, monkeypatch):
+    pending_root.mkdir(parents=True)
+    chmodded = []
+    monkeypatch.setattr(Path, "chmod", lambda self, mode, **kwargs: chmodded.append((self, mode)))
+
+    pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
+
+    assert all(target != pending_root for target, _mode in chmodded)
 
 
 def test_start_sweeper_is_opt_in(pending_root):
@@ -123,7 +169,7 @@ def test_start_sweeper_purges_expired_files_on_a_timer(pending_root):
     pending.save(IMPORT_ID, SAMPLE, parse_workouts(SAMPLE))
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
     for suffix in ("csv", "json"):
-        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     stop = threading.Event()
     thread = pending.start_sweeper(0.01, stop)
@@ -132,10 +178,10 @@ def test_start_sweeper_purges_expired_files_on_a_timer(pending_root):
         assert thread is not None
         assert thread.daemon is True
         deadline = time.monotonic() + 10
-        while time.monotonic() < deadline and list(pending_root.iterdir()):
+        while time.monotonic() < deadline and list(pending.staged_dir().iterdir()):
             time.sleep(0.02)
 
-        assert list(pending_root.iterdir()) == []
+        assert list(pending.staged_dir().iterdir()) == []
     finally:
         stop.set()
         thread.join(5)
@@ -165,13 +211,13 @@ def test_purge_pending_command_removes_expired_files_and_reports_them(pending_ro
     pending.save(OTHER_ID, SAMPLE, parse_workouts(SAMPLE))
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
     for suffix in ("csv", "json"):
-        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     stdout = StringIO()
     call_command("purge_pending", stdout=stdout)
 
     assert stdout.getvalue().strip() == "Removed 2 stale pending files."
-    assert sorted(path.name for path in pending_root.iterdir()) == [
+    assert sorted(path.name for path in pending.staged_dir().iterdir()) == [
         f"{OTHER_ID}.csv",
         f"{OTHER_ID}.json",
     ]
@@ -184,7 +230,7 @@ def test_purge_pending_command_honours_a_shorter_ttl(pending_root):
     call_command("purge_pending", "--ttl", "0", stdout=stdout)
 
     assert stdout.getvalue().strip() == "Removed 2 stale pending files."
-    assert list(pending_root.iterdir()) == []
+    assert list(pending.staged_dir().iterdir()) == []
 
 
 def test_purge_pending_command_reports_an_empty_directory(pending_root):
@@ -380,7 +426,7 @@ def test_purge_stale_keeps_fresh_undo_stashes_while_expiring_pending_files(pendi
     pending.save_stash(OTHER_ID, {"sets": []})
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
     for suffix in ("csv", "json"):
-        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+        os.utime(pending.staged_dir() / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     assert pending.purge_stale() == 2
 
@@ -419,3 +465,156 @@ def test_summarize_counts_every_warning_but_caps_the_listed_lines():
     assert len(group["rows"]) == pending.WARNING_ROW_LIMIT
     assert group["rows"][0] == 2
     assert group["hidden_rows"] == 30 - pending.WARNING_ROW_LIMIT
+
+
+LEGACY_CSV = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n"
+LEGACY_SUMMARY = json.dumps(pending.summarize(parse_workouts(csv_text())))
+
+
+def write_legacy_pair(root, stem):
+    (root / f"{stem}.csv").write_text(LEGACY_CSV, encoding="utf-8")
+    (root / f"{stem}.json").write_text(LEGACY_SUMMARY, encoding="utf-8")
+
+
+def test_legacy_staged_files_are_moved_into_the_staged_directory(pending_root):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+
+    assert pending.migrate_legacy_staging() == 2
+
+    assert sorted(path.name for path in pending_root.iterdir()) == ["staged"]
+    assert (pending.staged_dir() / f"{IMPORT_ID}.csv").is_file()
+    assert (pending.staged_dir() / f"{IMPORT_ID}.json").is_file()
+
+
+def test_an_operator_export_with_a_sidecar_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    stem = "strong-workout-export"
+    (pending_root / f"{stem}.csv").write_text(LEGACY_CSV, encoding="utf-8")
+    (pending_root / f"{stem}.json").write_text('{"exported_at": "2026-01-05"}', encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert sorted(path.name for path in pending_root.iterdir()) == [
+        f"{stem}.csv",
+        f"{stem}.json",
+    ]
+
+
+def test_a_pair_without_the_export_header_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    (pending_root / f"{IMPORT_ID}.csv").write_text("note,value\n", encoding="utf-8")
+    (pending_root / f"{IMPORT_ID}.json").write_text(LEGACY_SUMMARY, encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        '"Date","Workout Name","Duration","Exercise Name","Set Order","Weight","Reps"\n',
+        "Reps,Weight,Set Order,Exercise Name,Workout Name,Date\n",
+    ],
+)
+def test_a_header_the_importer_accepts_is_adopted(pending_root, header):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.csv").write_text(header, encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 2
+
+    assert (pending.staged_dir() / f"{IMPORT_ID}.csv").is_file()
+
+
+def test_a_header_missing_a_required_column_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.csv").write_text(
+        "Date,Workout Name,Duration,Exercise Name,Set Order,Weight\n", encoding="utf-8"
+    )
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
+
+
+def test_a_partial_summary_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.json").write_text(
+        '{"sessions": [], "session_total": 0, "exercises": [], "total_sets": 0}',
+        encoding="utf-8",
+    )
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert sorted(path.name for path in pending_root.iterdir()) == [
+        f"{IMPORT_ID}.csv",
+        f"{IMPORT_ID}.json",
+    ]
+
+
+def test_a_summary_that_is_not_an_object_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.json").write_text("[]", encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
+
+
+def test_an_oversized_sidecar_is_not_adopted(pending_root, monkeypatch):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    monkeypatch.setattr(pending, "SUMMARY_MAX_BYTES", 8)
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
+
+
+def test_an_unreadable_export_header_does_not_escape_the_migration(pending_root):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.csv").write_bytes(
+        "Date,Workout Name,Caf\xe9,Duration\n".encode("latin-1")
+    )
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
+
+
+def test_a_single_look_alike_file_at_the_root_is_not_migrated(pending_root):
+    pending_root.mkdir(parents=True)
+    lone = pending_root / f"{IMPORT_ID}.csv"
+    lone.write_text("Date,Workout Name\n", encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert lone.is_file()
+
+
+def test_a_migrated_legacy_file_expires_with_the_rest(pending_root):
+    pending_root.mkdir(parents=True)
+    expired = time.time() - pending.PENDING_TTL_SECONDS - 60
+    write_legacy_pair(pending_root, IMPORT_ID)
+    for suffix in ("csv", "json"):
+        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
+
+    assert pending.purge_stale() == 2
+
+    assert list(pending.staged_dir().iterdir()) == []
+
+
+def test_migration_leaves_unrelated_files_at_the_root(pending_root):
+    pending_root.mkdir(parents=True)
+    unrelated = pending_root / "strong-workout-export.csv"
+    unrelated.write_text("Date,Workout Name\n", encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert unrelated.is_file()

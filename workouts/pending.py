@@ -8,17 +8,19 @@ import threading
 import time
 from pathlib import Path
 
-from parsing import ParsedWorkouts
+from parsing import ParsedWorkouts, has_export_headers
 
 from .limits import MAX_UPLOAD_BYTES
 
 PENDING_TTL_SECONDS = 3600
-UNDO_TTL_SECONDS = int(os.environ.get("STRONG_UNDO_TTL_SECONDS", "86400"))
+UNDO_TTL_SECONDS = int(os.environ.get("STRONG_UNDO_TTL_SECONDS") or "86400")
 STASH_MAX_BYTES = MAX_UPLOAD_BYTES
 SAMPLE_SET_LIMIT = 20
 WARNING_ROW_LIMIT = 20
 PREVIEW_SESSION_LIMIT = 200
 IMPORT_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{16,64}")
+STAGED_SUFFIXES = frozenset({".csv", ".json"})
+STAGED_SUBDIR = "staged"
 ROW_WARNING_PATTERN = re.compile(r"Row (\d+): (.+)")
 
 
@@ -29,18 +31,27 @@ def pending_dir() -> Path:
     return Path(tempfile.gettempdir()) / "strong-data-pending"
 
 
+def _make_private(directory: Path) -> Path:
+    if not directory.exists():
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with contextlib.suppress(OSError):
+            directory.chmod(0o700)
+    return directory
+
+
+def staged_dir() -> Path:
+    return pending_dir() / STAGED_SUBDIR
+
+
 def _ensure_dir() -> Path:
-    base = pending_dir()
-    base.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with contextlib.suppress(OSError):
-        base.chmod(0o700)
-    return base
+    _make_private(pending_dir())
+    return _make_private(staged_dir())
 
 
 def _paths(import_id: str) -> tuple[Path, Path] | None:
     if not IMPORT_ID_PATTERN.fullmatch(import_id):
         return None
-    base = pending_dir()
+    base = staged_dir()
     return base / f"{import_id}.csv", base / f"{import_id}.json"
 
 
@@ -149,13 +160,88 @@ def discard_stash(stash_id: str) -> None:
         path.unlink(missing_ok=True)
 
 
+SUMMARY_KEYS = frozenset(
+    {
+        "sessions",
+        "session_total",
+        "exercises",
+        "warning_total",
+        "warning_rows",
+        "warning_groups",
+        "sample_groups",
+        "sample_set_count",
+        "total_sets",
+    }
+)
+SUMMARY_MAX_BYTES = 4 * 1024 * 1024
+HEADER_READ_BYTES = 64 * 1024
+
+
+def is_legacy_staging(stem: str, root: Path) -> bool:
+    """Recognise a staged upload written before the staged/ subdirectory existed.
+
+    A pair of look-alike names is not enough: an operator's export and its sidecar
+    can match the pattern too. Both files must look like what the app wrote, so the
+    JSON has to carry exactly the preview summary and the CSV has to carry the
+    columns the importer requires.
+    """
+    csv_path = root / f"{stem}.csv"
+    summary_path = root / f"{stem}.json"
+    try:
+        if summary_path.stat().st_size > SUMMARY_MAX_BYTES:
+            return False
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return False
+    if not isinstance(summary, dict) or set(summary) != SUMMARY_KEYS:
+        return False
+    try:
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            head = handle.read(HEADER_READ_BYTES)
+    except OSError, ValueError:
+        return False
+    return has_export_headers(head)
+
+
+def migrate_legacy_staging() -> int:
+    """Move staged files written before the staged/ subdirectory existed."""
+    root = pending_dir()
+    if not root.is_dir():
+        return 0
+    try:
+        entries = list(root.iterdir())
+    except OSError:
+        return 0
+    paired = {}
+    for path in entries:
+        if is_staged_file(path):
+            paired.setdefault(path.stem, set()).add(path.suffix)
+    moved = 0
+    for stem, suffixes in paired.items():
+        if suffixes != STAGED_SUFFIXES or not is_legacy_staging(stem, root):
+            continue
+        for suffix in sorted(suffixes):
+            source = root / f"{stem}{suffix}"
+            target = staged_dir() / source.name
+            try:
+                if target.exists():
+                    continue
+                _make_private(staged_dir())
+                source.replace(target)
+                moved += 1
+            except OSError:
+                continue
+    return moved
+
+
 def purge_stale(
     ttl_seconds: int = PENDING_TTL_SECONDS, undo_ttl_seconds: int = UNDO_TTL_SECONDS
 ) -> int:
+    migrate_legacy_staging()
     try:
-        entries = list(pending_dir().iterdir())
+        entries = list(staged_dir().iterdir())
     except OSError:
-        return 0
+        entries = []
     removed = _purge_files(entries, time.time() - ttl_seconds)
     try:
         undo_entries = list(undo_dir().iterdir())
@@ -164,10 +250,18 @@ def purge_stale(
     return removed + _purge_files(undo_entries, time.time() - undo_ttl_seconds)
 
 
+def is_staged_file(path: Path) -> bool:
+    if path.is_dir():
+        return False
+    if path.suffix not in STAGED_SUFFIXES:
+        return False
+    return bool(IMPORT_ID_PATTERN.fullmatch(path.stem))
+
+
 def _purge_files(entries, cutoff: float) -> int:
     removed = 0
     for path in entries:
-        if path.is_dir():
+        if not is_staged_file(path):
             continue
         try:
             if path.stat().st_mtime < cutoff:

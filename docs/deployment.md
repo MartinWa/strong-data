@@ -49,7 +49,7 @@ refuses to start when `STRONG_SECRET_KEY` is missing or still the placeholder fr
 | --- | --- | --- |
 | `STRONG_SECRET_KEY` | none, required | Django secret. Generate one per installation: `python -c "import secrets; print(secrets.token_urlsafe(50))"`. `STRONG_SECRET_KEY_FILE` reads the value from a file instead, for Docker or Podman secrets. |
 | `STRONG_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated public hostnames the proxy forwards, e.g. `workouts.example.com`. Requests with any other `Host` are rejected. |
-| `STRONG_TRUSTED_PROXY` | none, required | Address allowed to set forwarding headers. Use `*` when the container is reachable only from a trusted Docker network or a loopback port, or the proxy's container address to narrow it. Without it `X-Forwarded-Proto` is ignored and HTTPS form submissions fail the CSRF origin check. With a specific address (not `*`, not empty) the app also honors the proxy's `X-Forwarded-Proto` itself (`SECURE_PROXY_SSL_HEADER`); with `*` it does not, and the server prints a warning at startup when `STRONG_HOST_PORT` also publishes the port on the host, because then any client that can reach the port can spoof forwarding headers. |
+| `STRONG_TRUSTED_PROXY` | none, required | Address allowed to set forwarding headers. Use `*` when the container is reachable only from a trusted Docker network or a loopback port, or the proxy's IP address on that network to narrow it. Without it `X-Forwarded-Proto` is ignored and HTTPS form submissions fail the CSRF origin check. With a specific address (not `*`, not empty) the app also honors the proxy's `X-Forwarded-Proto` itself (`SECURE_PROXY_SSL_HEADER`); with `*` it does not, and the server prints a warning at startup when `STRONG_HOST_PORT` also publishes the port on the host, because then any client that can reach the port can spoof forwarding headers. |
 | `STRONG_IMAGE` | `ghcr.io/martinwa/strong-data:latest` | Image tag or digest to deploy. |
 | `STRONG_TIME_ZONE` | `UTC` | IANA zone name, e.g. `Europe/Stockholm`. New sessions use this zone to interpret Strong's wall-clock timestamps. Existing sessions keep their import zone for later merges. The current zone controls local time rendering. |
 | `PUID` / `PGID` | `1000` / `1000` | UID and GID the process runs as and that must own the `data` directory. |
@@ -57,6 +57,8 @@ refuses to start when `STRONG_SECRET_KEY` is missing or still the placeholder fr
 | `STRONG_CSRF_TRUSTED_ORIGINS` | empty | Comma-separated `https://` origins, only needed if the proxy rewrites the `Host` header. |
 | `STRONG_UPDATE_CHECK` | `true` | Lets the footer ask GitHub for the latest stable release and show a dot when a newer one exists. Cached for six hours; never blocks page rendering. Set `false` for an installation that must make no outbound requests. |
 | `STRONG_PENDING_SWEEP_SECONDS` | `900` | How often the server deletes expired staged uploads and undo backups. `0` turns the background sweep off, for an installation that prefers an external `manage.py purge_pending` schedule. |
+| `STRONG_PENDING_DIR` | `/tmp/strong-data-pending` | Directory holding `staged/` (upload previews awaiting confirmation) and `undo/` (deleted-session backups). The default is the container's tmpfs, so both vanish when the container is recreated. To keep undo across upgrades, point this at a directory on the data volume, for example `/app/data/pending`, owned by `PUID:PGID`; a shared directory is safe, because the sweep only looks inside those two subdirectories and only removes files it created. |
+| `STRONG_UNDO_TTL_SECONDS` | `86400` | How long a deleted session can be restored. Ignored for stashes that the sweep has already removed. |
 | `STRONG_PORT` | `8000` | Listen port inside the container. Leave it alone: `compose.host-port.yaml` publishes container port 8000, and the production Compose file passes no value for it. |
 | `STRONG_DB_PATH` | `/app/data/strong.sqlite3` | Set by the image. Override only when you mount the database somewhere else. |
 | `STRONG_STATIC_ROOT` | `/app/staticfiles` | Where collected static files live. The image ships them and is read-only, so override only together with a writable volume. |
@@ -344,12 +346,29 @@ A CSV is staged on disk until it is confirmed or cancelled, which deletes it
 immediately, as does the next upload from the same browser. The sweep catches what
 is left behind: it deletes every staged file older than one hour, runs in the
 server process every `STRONG_PENDING_SWEEP_SECONDS` (default 900, starting at
-boot), and also runs at the start of any request that reaches the upload, preview
-or sessions page.
+boot), and also runs at the start of the preview and sessions pages and once
+while accepting an upload.
 
 Undo backups expire after 24 hours and are rejected at restore time once expired.
-The same sweep removes their files. To change the lifetime, pass
-`STRONG_UNDO_TTL_SECONDS` through the Compose override.
+The same sweep removes their files. Both the lifetime and the staging directory are
+passed through by the production Compose file, so `STRONG_UNDO_TTL_SECONDS` and
+`STRONG_PENDING_DIR` can be set in `.env`. Uploads are staged in `staged/` and undo
+backups in `undo/` below that directory, and the sweep only looks inside those two,
+so anything else you keep there (a database, its sidecars, an export you dropped in
+by hand) is never deleted. Within them it only removes names it created itself:
+`<import id>.csv`, `<import id>.json` and `undo/<stash id>.json`.
+
+Upgrading from a release that staged uploads directly in `STRONG_PENDING_DIR` moves
+those files into `staged/` on the first sweep. Adoption is narrow on purpose: the
+pair must share an id, the JSON must carry exactly the nine keys of the preview
+summary this app writes, and the CSV header must carry the columns the importer
+requires, in any order and quoted or not. A file you keep there with a matching
+name — an export and its own sidecar, say — never qualifies. To reach that verdict
+the sweep opens candidate pairs, which are the only files outside `staged/` and
+`undo/` it ever reads: the first 64 KiB of the CSV is enough to check its header,
+and a sidecar over 4 MiB is skipped unread. If you had a persistent pending
+directory, check it once after upgrading and delete whatever you no longer need:
+`docker compose exec strong-data ls -la /app/data/pending`.
 
 Set `STRONG_PENDING_SWEEP_SECONDS=0` to disable the thread and sweep yourself:
 
@@ -387,6 +406,13 @@ services:
 When upgrading to merge imports, keep `STRONG_TIME_ZONE` set to the zone used for
 your last import until the migration finishes. The migration records that setting
 as the import zone for existing sessions.
+
+Merging sessions are matched in each session's recorded import zone, so a later
+change of `STRONG_TIME_ZONE` does not turn a re-import into duplicates. Sessions
+created before this release only have the zone that was configured while the
+migration ran. Migrations `0003` to `0006` change and delete data without a
+reverse, so a rollback to an older image is only safe with the database backup
+taken before the upgrade.
 
 Take a backup before upgrading (see [backup-and-recovery.md](backup-and-recovery.md)),
 update `STRONG_IMAGE` to the new released tag, then:

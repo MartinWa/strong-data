@@ -39,10 +39,13 @@ upload page repeats these steps where you need them.
 
 ### Confirming merges into your stored data
 
-An import **only adds**: sessions and sets that are not stored yet are inserted,
-and everything already stored is kept exactly as it is. Re-importing the same
-export changes nothing, and a partial or older export is safe — it adds what is
-missing and never removes anything that is not in the file.
+An import **never deletes and never overwrites a set**: sessions and sets that are
+not stored yet are inserted, and stored weights, reps and times are kept as they
+are. The one session-level value an import may change is the duration of a session
+that is already stored — it is filled in when it was missing, and raised when the
+file records a longer one, so training time stops being short. Re-importing the
+same export changes nothing, and a partial or older export is safe — it adds what
+is missing and never removes anything that is not in the file.
 
 The preview's skipped set count includes sets already stored and repeated rows
 in the file.
@@ -53,10 +56,12 @@ What a re-import does with changes you made in Strong:
 | --- | --- |
 | Added a workout or sets | They are added |
 | Edited a set (weight, reps, …) | The stored values win; the preview reports how many stored sets differ from the file |
+| A session in the file carries a longer duration, or one where none was stored | Training time for that session is filled in or raised; the preview shows the total and up to 20 examples before you confirm |
 | Deleted a workout | It stays stored — imports never delete. Use *Delete this session* inside the session on `/sessions/` (with undo), or *Delete all sessions* to remove everything |
 | Deleted or inserted a set mid-workout | The shifted sets import as extra rows |
 | Renamed an exercise or a workout | Its sets, or the whole session, import again as new rows; the old rows stay |
-| Same workout name twice on one day | Treated as one session |
+| Same workout name twice on one day | Treated as one session; the longest duration wins and the preview warns about the conflict |
+| One workout that crosses midnight | Split into two sessions, one per day, each carrying the workout's full duration |
 
 Muscle-group corrections are stored per exercise name and survive imports,
 including corrections for exercises the new export does not contain.

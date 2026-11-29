@@ -57,6 +57,17 @@ def test_revoked_and_expired_tokens(client, alice):
     )
 
 
+def test_deactivated_owner_loses_api_access(client, alice):
+    alice.is_active = False
+    alice.save(update_fields=["is_active"])
+
+    assert_error(
+        client.get(BASE + "/me", HTTP_AUTHORIZATION=f"Bearer {SECRET}"),
+        401,
+        "invalid_credentials",
+    )
+
+
 def test_token_prefix_collision_rejected(alice):
     anonymous = Client()
     decoy = SECRET[:8] + "decoy-secret"

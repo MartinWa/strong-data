@@ -38,6 +38,7 @@ MUSCLE_GUESS = (
         ("seated row", "cable row", "bent over row", "incline row", "t-bar row"),
         "Upper Back",
     ),
+    (("leg curl", "romanian deadlift", "rdl", "nordic curl"), "Hamstrings"),
     (("deadlift", "back extension", "good morning"), "Lower Back"),
     (
         (
@@ -54,7 +55,6 @@ MUSCLE_GUESS = (
         ),
         "Shoulders",
     ),
-    (("leg curl", "romanian deadlift", "rdl", "nordic curl"), "Hamstrings"),
     (("curl", "preacher", "hammer"), "Biceps"),
     (
         (
@@ -65,12 +65,12 @@ MUSCLE_GUESS = (
         ),
         "Triceps",
     ),
+    (("calf raise", "calf"), "Calves"),
     (("squat", "leg press", "leg extension", "lunge", "hack squat"), "Quads"),
     (
         ("hip thrust", "hip abductor", "hip adductor", "glute", "airplane", "abductor"),
         "Glutes",
     ),
-    (("calf raise", "calf"), "Calves"),
     (("crunch", "sit up", "sit-up", "leg raise"), "Abs"),
     (("plank", "ab wheel", "hanging knee", "russian twist", "side bend"), "Core"),
 )
@@ -214,6 +214,20 @@ def estimate_1rm(weight: Decimal | None, reps: int) -> Decimal | None:
     return weight * (Decimal(1) + Decimal(reps) / Decimal(30))
 
 
+def has_export_headers(text: str) -> bool:
+    """Report whether a CSV carries the columns the importer requires.
+
+    Order and quoting do not matter: the columns are matched by name, exactly as
+    parse_workouts does.
+    """
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+    try:
+        fieldnames = reader.fieldnames
+    except csv.Error:
+        return False
+    return not REQUIRED_HEADERS - set(fieldnames or ())
+
+
 def parse_workouts(text: str) -> ParsedWorkouts:
     text = text.lstrip("\ufeff")
     if not text.strip():
@@ -338,13 +352,17 @@ def parse_workouts(text: str) -> ParsedWorkouts:
             session = {
                 "date": set_time.date(),
                 "workout_name": workout_name,
-                "duration_min": duration_min,
+                "durations": set(),
                 "sets": [],
                 "total": Decimal(0),
             }
             sessions[key] = session
-        elif session["duration_min"] is None and duration_min is not None:
-            session["duration_min"] = duration_min
+        if duration_min is not None and duration_min not in session["durations"]:
+            if session["durations"]:
+                warnings.append(
+                    f"Row {line}: session duration differs from an earlier row; using the longest"
+                )
+            session["durations"].add(duration_min)
         session["total"] += volume
         session["sets"].append(set_row)
         exercises.add(exercise_name)
@@ -359,7 +377,7 @@ def parse_workouts(text: str) -> ParsedWorkouts:
                 program=program_name(session["workout_name"]),
                 workout_name=session["workout_name"],
                 start_time=min(item.set_time for item in sets),
-                duration_min=session["duration_min"],
+                duration_min=max(session["durations"]) if session["durations"] else None,
                 set_count=len(sets),
                 total_volume_kg=sum((item.volume_kg for item in sets), Decimal(0)),
                 sets=sets,

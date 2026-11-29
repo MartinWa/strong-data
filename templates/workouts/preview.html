@@ -119,6 +119,24 @@
   </div>
 </div>
 
+{% if comparison.duration_change_total %}
+<div class="card">
+  <div class="card-head">
+    <h2>Training time</h2>
+    <span class="badge">{{ comparison.duration_change_total }} session{{ comparison.duration_change_total|pluralize }}</span>
+  </div>
+  <p class="muted small">These sessions are stored with a shorter or empty duration. Confirming keeps the longer value from this file.</p>
+  <ul class="warning-groups">
+    {% for change in comparison.duration_changes %}
+    <li class="warning-group">{{ change.session_date|isodate }} {{ change.workout_name }}: {% if change.stored is not None %}{{ change.stored|num }} min stored,{% else %}no duration stored,{% endif %} {{ change.file|num }} min in this file</li>
+    {% endfor %}
+  </ul>
+  {% if comparison.duration_change_total > comparison.duration_changes|length %}
+  <p class="muted small">Showing {{ comparison.duration_changes|length }} of {{ comparison.duration_change_total }} sessions; confirming updates all of them.</p>
+  {% endif %}
+</div>
+{% endif %}
+
 {% if comparison.conflicts %}
 <div class="card">
   <div class="card-head">

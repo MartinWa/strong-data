@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from parsing import classify_muscle, parse_workouts
+from parsing import parse_workouts
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -47,11 +47,7 @@ def test_opt_in_parity_with_reference_loader():
         old_session = old_by_key[key]
         assert new_session.set_count == old_session["set_count"]
         assert new_session.total_volume_kg == old_session["total_volume_kg"]
-        assert new_session.duration_min == old_session["duration_min"]
 
     assert sum((session.total_volume_kg for session in parsed.sessions), Decimal(0)) == sum(
         (row[8] for row in old_sets), Decimal(0)
     )
-    assert [classify_muscle(name) for name in parsed.exercises] == [
-        reference.classify_muscle(name) for name in old_exercises
-    ]

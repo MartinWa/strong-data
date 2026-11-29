@@ -142,5 +142,26 @@ jobs:
             strong-data:ci python -m tools.check_production
       - name: Verify the image runs as non-root
         run: test "$(docker run --rm strong-data:ci id -u)" != "0"
+      - name: Start the image as shipped and wait for its healthcheck
+        run: |
+          docker run --detach --name strong-data-health \
+            --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            --tmpfs /tmp \
+            --env STRONG_SECRET_KEY=synthetic-ci-container-key-never-for-runtime-00000000000000000 \
+            --env STRONG_ALLOWED_HOSTS=127.0.0.1 \
+            --env STRONG_TRUSTED_PROXY='*' \
+            --env STRONG_DB_PATH=/tmp/strong.sqlite3 \
+            strong-data:ci
+          trap 'docker logs strong-data-health || true; docker rm --force strong-data-health' EXIT
+          for attempt in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' strong-data-health)
+            if [ "$status" = healthy ]; then break; fi
+            if [ "$status" = unhealthy ]; then
+              echo "::error::the shipped image reports unhealthy on attempt $attempt"
+              exit 1
+            fi
+            sleep 2
+          done
+          test "$(docker inspect --format '{{.State.Health.Status}}' strong-data-health)" = healthy
       - name: Audit the production image
         run: bash tools/audit_image.sh strong-data:ci

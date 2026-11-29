@@ -20,7 +20,8 @@ export. This app imports that export, keeps it in one SQLite file you own, and
 turns it into something you can read: sessions, per-exercise progress, personal
 records, muscle-group corrections and a token-authenticated API.
 
-- One container, one database file: no external services, no sidecar, no
+- One container, one database file: no external services beyond the optional
+  release check (`STRONG_UPDATE_CHECK=false` turns it off), no sidecar, no
   telemetry, nothing loaded from a CDN
 - Reports for training load, muscle balance, consistency, personal records and a
   year-over-year comparison, all server-rendered and printable

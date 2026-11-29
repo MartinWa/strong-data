@@ -61,6 +61,13 @@ def test_parse_rpe(value, expected):
         ("Bench Press (Barbell)", "Chest"),
         ("Lat Pulldown (Cable)", "Lats"),
         ("Deadlift (Barbell)", "Lower Back"),
+        ("Romanian Deadlift (Barbell)", "Hamstrings"),
+        ("Stiff Leg Deadlift (Barbell)", "Lower Back"),
+        ("RDL (Barbell)", "Hamstrings"),
+        ("Nordic Curl", "Hamstrings"),
+        ("Leg Press", "Quads"),
+        ("Leg Press Calf Raise", "Calves"),
+        ("Calf Raise (Machine)", "Calves"),
         ("Bicep Curl (Dumbbell)", "Biceps"),
         ("Rotator Cuff (Cable)", "Shoulders"),
         ("Crunch (Machine)", "Abs"),
@@ -122,6 +129,34 @@ def test_duration_is_filled_from_a_later_row():
     )
 
     assert parse_workouts(text).sessions[0].duration_min == 54
+
+
+def test_two_sessions_of_one_workout_keep_the_longest_duration():
+    text = csv_text(
+        "2026-01-05 07:00:00,Push Day,30m,Bench Press,1,80,5,0,0,",
+        "2026-01-05 18:00:00,Push Day,45m,Bench Press,1,80,5,0,0,",
+    )
+
+    result = parse_workouts(text)
+
+    assert len(result.sessions) == 1
+    assert result.sessions[0].duration_min == 45
+    assert result.sessions[0].set_count == 2
+    assert result.warnings == (
+        "Row 3: session duration differs from an earlier row; using the longest",
+    )
+
+
+def test_repeated_session_duration_is_not_reported():
+    text = csv_text(
+        "2026-01-05 07:00:00,Push Day,30m,Bench Press,1,80,5,0,0,",
+        "2026-01-05 07:30:00,Push Day,30m,Chest Fly,1,,,0,0,",
+    )
+
+    result = parse_workouts(text)
+
+    assert result.warnings == ()
+    assert result.sessions[0].duration_min == 30
 
 
 def test_parse_workouts_builds_sessions_and_derived_fields():
@@ -189,6 +224,18 @@ def test_rejects_non_exports_and_strips_byte_order_mark():
 
     text = "\ufeff" + csv_text("2026-01-05 08:00:00,Push,54m,Bench,1,80,5,0,0,8")
     assert len(parse_workouts(text).sessions) == 1
+
+
+def test_has_export_headers_matches_the_importer():
+    assert csv_parser.has_export_headers(csv_text())
+    assert csv_parser.has_export_headers("\ufeff" + csv_text())
+    assert csv_parser.has_export_headers(
+        '"Date","Workout Name","Exercise Name","Set Order","Weight","Reps"\n'
+    )
+    assert csv_parser.has_export_headers("Reps,Weight,Set Order,Exercise Name,Workout Name,Date\n")
+    assert not csv_parser.has_export_headers("Date,Workout Name,Exercise Name,Set Order,Weight\n")
+    assert not csv_parser.has_export_headers("")
+    assert not csv_parser.has_export_headers('"Date,Workout Name\n')
 
 
 def test_out_of_range_numbers_are_skipped_or_nulled():

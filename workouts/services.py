@@ -287,8 +287,8 @@ def _merge_once(user, parsed: ParsedWorkouts) -> ImportResult:
             ref = session_refs[key]
             if (
                 isinstance(ref, dict)
-                and ref["duration_min"] is None
                 and session.duration_min is not None
+                and (ref["duration_min"] is None or session.duration_min > ref["duration_min"])
             ):
                 WorkoutSession.objects.filter(id=ref["id"]).update(
                     duration_min=session.duration_min
@@ -371,6 +371,25 @@ def compare_import(user, parsed: ParsedWorkouts) -> dict:
                 )
             continue
         new_sets += 1
+    duration_changes = []
+    duration_change_total = 0
+    for session, _sets, key in file_sessions:
+        stored = stored_sessions.get(key)
+        if stored is None or session.duration_min is None:
+            continue
+        stored_duration = stored["duration_min"]
+        if stored_duration is not None and session.duration_min <= stored_duration:
+            continue
+        duration_change_total += 1
+        if len(duration_changes) < CONFLICT_SAMPLE_LIMIT:
+            duration_changes.append(
+                {
+                    "session_date": key[0],
+                    "workout_name": key[1],
+                    "stored": stored_duration,
+                    "file": session.duration_min,
+                }
+            )
     dates = [session.session_date for session, _sets, _key in file_sessions]
     stored_range = WorkoutSession.objects.filter(owner=user).aggregate(
         first=Min("session_date"), last=Max("session_date")
@@ -386,6 +405,8 @@ def compare_import(user, parsed: ParsedWorkouts) -> dict:
             (stored_range["first"], stored_range["last"]) if stored_range["first"] else None
         ),
         "conflicts": conflicts,
+        "duration_changes": duration_changes,
+        "duration_change_total": duration_change_total,
     }
 
 

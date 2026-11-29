@@ -638,3 +638,38 @@ def test_record_ties_choose_the_most_recent_set(client):
     ).json()["items"]
     pull_best = next(row for row in bests if row["exercise"] == "Pull Up")
     assert pull_best["set_time"].startswith("2026-02-06")
+
+
+SECOND_FIXTURE_CSV = (
+    "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE\n"
+    "2026-03-01 10:00:00,Upper #1,40m,Bench Press (Barbell),1,80,5,0,0,8\n"
+    "2026-03-01 18:00:00,Upper #2,40m,Bench Press (Barbell),1,80,5,0,0,8\n"
+    "2026-03-02 10:00:00,Leg Day #1,50m,Squat (Barbell),1,100,3,0,0,9\n"
+)
+
+
+def test_second_fixture_totals_are_checked_against_hand_arithmetic(client, db):
+    make_user("figures", SECOND_FIXTURE_CSV, "figures-secret")
+    client.defaults["HTTP_AUTHORIZATION"] = "Bearer figures-secret"
+
+    summary = client.get(BASE + "/summary").json()
+    assert summary["sessions"] == 3
+    assert summary["sets"] == 3
+    assert summary["volume_kg"] == 1100.0
+    assert summary["volume_t"] == 1.1
+    assert summary["hours"] == 2.17
+    assert summary["avg_volume_per_session"] == 366.67
+
+    yearly = client.get(BASE + "/yearly").json()["items"]
+    assert len(yearly) == 1
+    assert yearly[0]["year"] == 2026
+    assert yearly[0]["sessions"] == 3
+    assert yearly[0]["sets"] == 3
+    assert yearly[0]["volume_kg"] == 1100.0
+    assert yearly[0]["hours"] == 2.17
+
+    programs = client.get(BASE + "/breakdown/program").json()["items"]
+    assert {row["key"]: (row["sessions"], row["volume_kg"]) for row in programs} == {
+        "Upper": (2, 800.0),
+        "Leg Day": (1, 300.0),
+    }

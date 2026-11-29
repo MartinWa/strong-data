@@ -1,3 +1,4 @@
+import ipaddress
 import os
 import sys
 
@@ -23,6 +24,17 @@ if TRUSTED_PROXY is None:
         "ships *. Without it the proxy's X-Forwarded-Proto header is ignored and HTTPS "
         "form submissions fail CSRF checks."
     )
+
+if TRUSTED_PROXY is not None and TRUSTED_PROXY != "*":
+    try:
+        ipaddress.ip_address(TRUSTED_PROXY)
+    except ValueError:
+        raise SystemExit(
+            "STRONG_TRUSTED_PROXY must be an IP address, or * for a container network. "
+            "A container name never matches the peer address, so X-Forwarded-Proto "
+            "would be ignored and HTTPS form submissions would fail CSRF checks. Use "
+            "the proxy's IP address on the shared network."
+        ) from None
 
 if TRUSTED_PROXY == "*" and os.environ.get("STRONG_HOST_PORT", "").strip():
     print(
