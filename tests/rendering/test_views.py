@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import Client, override_settings
@@ -30,7 +31,7 @@ CSV = (
 
 def upload(client, text=CSV):
     return client.post(
-        reverse("upload"),
+        reverse("imports"),
         {"csv_file": SimpleUploadedFile("export.csv", text.encode(), content_type="text/csv")},
     )
 
@@ -153,6 +154,69 @@ def test_the_account_menu_posts_a_csrf_protected_logout(client):
     assert unchecked.post(reverse("logout")).status_code == 403
 
 
+def block_body(css, selector):
+    start = css.index(selector) + len(selector)
+    return css[start : css.index("}", start)]
+
+
+def test_the_language_selector_submits_without_a_visible_change_button():
+    source = (Path(__file__).resolve().parents[2] / "templates" / "base.html").read_text(
+        encoding="utf-8"
+    )
+    script = Path(finders.find("workouts/language.js")).read_text(encoding="utf-8")
+
+    assert (
+        '<select id="language-select" name="language" data-language-select '
+        'aria-describedby="language-reload">' in source
+    )
+    assert (
+        '<p class="language-reload" id="language-reload" data-language-note hidden>'
+        '{% translate "Choosing a language reloads the page." %}</p>' in source
+    )
+    assert (
+        '<button class="btn btn-ghost btn-sm" type="submit">{% translate "Change" %}</button>'
+        in source
+    )
+    assert "workouts/language.js" in source
+    assert "submit.hidden = true" in script
+    assert "note.hidden = false" in script
+    assert "form.requestSubmit();" in script
+
+
+def test_the_language_selector_leaves_the_control_manual_without_request_submit():
+    script = Path(finders.find("workouts/language.js")).read_text(encoding="utf-8")
+
+    assert 'if (typeof form.requestSubmit !== "function") return;' in script
+
+
+def test_the_language_reload_warning_sits_under_the_selector():
+    css = Path(finders.find("workouts/app.css")).read_text(encoding="utf-8")
+
+    assert "flex-basis: 100%;" in block_body(css, ".language-reload {")
+    assert "color: var(--muted);" in block_body(css, ".language-reload {")
+    assert "flex-wrap: wrap;" in block_body(css, ".language-form {")
+
+
+def test_the_log_out_button_right_aligns_its_label():
+    css = Path(finders.find("workouts/app.css")).read_text(encoding="utf-8")
+    body = block_body(css, ".account-menu .logout .btn {")
+
+    assert "width: 100%;" in body
+    assert "justify-content: flex-end;" in body
+    assert "padding: 0.45rem 0.6rem;" in body
+    assert "font-size: 0.9rem;" in body
+    assert "line-height: 1.5;" in body
+    assert "color: var(--text);" in body
+
+
+def test_the_footer_content_sits_on_the_right():
+    css = Path(finders.find("workouts/app.css")).read_text(encoding="utf-8")
+    body = block_body(css, ".footer-inner {")
+
+    assert "justify-content: flex-end;" in body
+    assert "space-between" not in body
+
+
 def test_the_footer_keeps_only_the_version_and_the_repository_link():
     source = (Path(__file__).resolve().parents[2] / "templates" / "base.html").read_text(
         encoding="utf-8"
@@ -206,7 +270,7 @@ def test_password_toggle_is_an_icon_button(client):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("name", ["upload", "sessions", "muscles", "tokens"])
+@pytest.mark.parametrize("name", ["imports", "sessions", "muscles", "tokens"])
 def test_views_require_login(client, name):
     response = client.get(reverse(name))
     assert response.status_code == 302
@@ -502,7 +566,7 @@ def test_legacy_history_redirect_keeps_filters(client):
 
 
 @pytest.mark.django_db
-def test_sessions_empty_state_prompts_upload(client):
+def test_sessions_empty_state_prompts_imports(client):
     user = get_user_model().objects.create_user(username="alice", password="x")
     client.force_login(user)
 
@@ -512,8 +576,8 @@ def test_sessions_empty_state_prompts_upload(client):
     assert response.status_code == 200
     assert "No sessions yet." in content
     assert "Your imported workouts appear here, newest first." in content
-    assert "Upload a Strong CSV export" not in content
-    assert 'href="/upload/"' in content
+    assert "Import a Strong CSV export" not in content
+    assert 'href="/imports/"' in content
     assert 'aria-label="Filter sessions"' not in content
 
 
@@ -659,7 +723,7 @@ def test_cancel_discards_the_pending_upload_without_importing(client, tmp_path):
     )
 
     assert response.status_code == 302
-    assert response.url == reverse("upload")
+    assert response.url == reverse("imports")
     assert "pending_import" not in client.session
     assert list((tmp_path / "pending" / "staged").iterdir()) == []
     assert WorkoutSession.objects.filter(owner=user).count() == 0
@@ -681,7 +745,7 @@ def test_cancel_from_an_earlier_tab_keeps_the_newer_upload(client, tmp_path):
     response = client.post(reverse("preview"), {**earlier_import, "action": "cancel"})
 
     assert response.status_code == 302
-    assert response.url == reverse("upload")
+    assert response.url == reverse("imports")
     assert client.session["pending_import"] == newer
     assert sorted(path.name for path in (tmp_path / "pending" / "staged").iterdir()) == [
         f"{newer['id']}.csv",
@@ -723,7 +787,7 @@ def test_stale_preview_cannot_import_a_different_file(client):
     )
 
     assert response.status_code == 302
-    assert response.url == reverse("upload")
+    assert response.url == reverse("imports")
     assert WorkoutSession.objects.filter(owner=user).count() == 0
 
 
@@ -788,7 +852,7 @@ def test_preview_shows_a_summary_and_a_bounded_sample(client):
 
 
 @pytest.mark.django_db
-def test_expired_preview_redirects_to_upload(client):
+def test_expired_preview_redirects_to_imports(client):
     user = get_user_model().objects.create_user(username="alice", password="x")
     client.force_login(user)
     upload(client)
@@ -799,7 +863,7 @@ def test_expired_preview_redirects_to_upload(client):
     response = client.get(reverse("preview"))
 
     assert response.status_code == 302
-    assert response.url == reverse("upload")
+    assert response.url == reverse("imports")
     assert "pending_import" not in client.session
 
 
@@ -1208,14 +1272,14 @@ def test_rows_mark_their_initial_value_for_the_dirty_check(client):
 def test_oversized_upload_is_rejected_before_the_file_is_read(client):
     from django.test import RequestFactory
 
-    from workouts.views import MAX_UPLOAD_BYTES, upload
+    from workouts.views import MAX_UPLOAD_BYTES, imports
 
     user = get_user_model().objects.create_user(username="alice", password="x")
-    request = RequestFactory().post(reverse("upload"), data={})
+    request = RequestFactory().post(reverse("imports"), data={})
     request.user = user
     request.META["CONTENT_LENGTH"] = str(MAX_UPLOAD_BYTES + 2 * 1024 * 1024)
 
-    response = upload(request)
+    response = imports(request)
 
     assert response.status_code == 200
     assert b"CSV export must be 10 MB or smaller." in response.content
@@ -1300,7 +1364,7 @@ def test_preview_sweeps_expired_pending_files(client, tmp_path):
     response = client.get(reverse("preview"))
 
     assert response.status_code == 302
-    assert response.url == reverse("upload")
+    assert response.url == reverse("imports")
     assert list((tmp_path / "pending" / "staged").iterdir()) == []
 
 

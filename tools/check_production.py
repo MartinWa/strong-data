@@ -55,7 +55,7 @@ def request_without_redirects(port, path):
 def request_with_declared_body(port, size, timeout=10):
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
     try:
-        connection.putrequest("POST", "/upload/")
+        connection.putrequest("POST", "/imports/")
         connection.putheader("Content-Length", str(size))
         connection.putheader("Content-Type", "multipart/form-data; boundary=synthetic")
         connection.endheaders()
@@ -67,7 +67,7 @@ def request_with_declared_body(port, size, timeout=10):
 def request_with_body(port, size):
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
     try:
-        connection.putrequest("POST", "/upload/")
+        connection.putrequest("POST", "/imports/")
         connection.putheader("Content-Length", str(size))
         connection.putheader("Content-Type", "multipart/form-data; boundary=synthetic")
         connection.endheaders()

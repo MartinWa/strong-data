@@ -172,7 +172,7 @@ def _discard_pending(request, import_id):
 def _expired(request, import_id):
     _discard_pending(request, import_id)
     messages.error(request, gettext("This preview expired. Upload the CSV again."))
-    return redirect("upload")
+    return redirect("imports")
 
 
 def _available_undo_stashes(request):
@@ -202,14 +202,14 @@ def _optional_date(value):
         return None
 
 
-def _render_upload(request, form, too_large=None):
+def _render_imports(request, form, too_large=None):
     if too_large:
         form.fields["csv_file"].widget.attrs["aria-describedby"] = (
             "id_csv_file_helptext id_csv_file_error"
         )
     return render(
         request,
-        "workouts/upload.html",
+        "workouts/imports.html",
         {
             "form": form,
             "too_large": too_large,
@@ -220,12 +220,12 @@ def _render_upload(request, form, too_large=None):
 
 
 @login_required
-def upload(request):
+def imports(request):
     if request.method == "POST":
         content_length = request.META.get("CONTENT_LENGTH", "")
         size = int(content_length) if content_length.isdigit() else 0
         if size > MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES:
-            return _render_upload(request, UploadForm(), too_large=TOO_LARGE_MESSAGE)
+            return _render_imports(request, UploadForm(), too_large=TOO_LARGE_MESSAGE)
         form = UploadForm(request.POST, request.FILES)
         if form.is_valid():
             upload_file = form.cleaned_data["csv_file"]
@@ -259,7 +259,7 @@ def upload(request):
                             return redirect("preview")
     else:
         form = UploadForm()
-    return _render_upload(request, form)
+    return _render_imports(request, form)
 
 
 @login_required
@@ -268,7 +268,7 @@ def preview(request):
     stored = request.session.get(PENDING_IMPORT_KEY)
     if not stored:
         messages.warning(request, PREVIEW_MISSING_MESSAGE)
-        return redirect("upload")
+        return redirect("imports")
     import_id = stored["id"]
     if time.time() - stored.get("created_at", 0) > pending.PENDING_TTL_SECONDS:
         return _expired(request, import_id)
@@ -282,11 +282,11 @@ def preview(request):
             posted_id.encode(), import_id.encode()
         ) or not hmac.compare_digest(posted_fingerprint.encode(), stored["fingerprint"].encode()):
             messages.error(request, gettext("This preview is stale. Upload the CSV again."))
-            return redirect("upload")
+            return redirect("imports")
         if request.POST.get("action") == "cancel":
             _discard_pending(request, import_id)
             messages.info(request, gettext("Preview discarded. Nothing was imported."))
-            return redirect("upload")
+            return redirect("imports")
         raw = pending.load_csv(import_id)
         if raw is None:
             return _expired(request, import_id)
@@ -295,7 +295,7 @@ def preview(request):
         except (EmptyImportError, ImportLimitError, InvalidCSVError) as exc:
             messages.error(request, _import_failure_message(exc))
             _discard_pending(request, import_id)
-            return redirect("upload")
+            return redirect("imports")
         except OperationalError as exc:
             if "lock" not in str(exc).lower():
                 raise

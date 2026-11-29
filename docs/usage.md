@@ -10,12 +10,14 @@ header, which pins a theme for that browser. The choice is stored only in that
 browser, so it survives restarts but is not tied to your account.
 
 The interface is in English and Swedish as well, and the two are chosen in the
-account menu. A first visit is English whatever the browser's `Accept-Language`
-asks for, and only the selector changes it: it keeps the page you are on, query
-string and all, so filters, the page number and a custom date range survive the
-switch. The choice is stored in the `django_language` cookie for that browser,
-not on the account, and a cookie that names a language the site does not offer is
-read as English. The login page follows the language that browser last chose.
+account menu. Picking a language in the selector applies it immediately; the
+Change button appears only when JavaScript is unavailable. A first visit is
+English whatever the browser's `Accept-Language` asks for, and only the selector
+changes it: it keeps the page you are on, query string and all, so filters, the
+page number and a custom date range survive the switch. The choice is stored in
+the `django_language` cookie for that browser, not on the account, and a cookie
+that names a language the site does not offer is read as English. The login page
+follows the language that browser last chose.
 
 Display numbers follow the language — `1 234,5` and `72,4` in Swedish, `1,234.5`
 and `72.4` in English — and so do the month and weekday names in reports and chart
@@ -40,11 +42,11 @@ imports, corrections and tokens.
 ## Import an export
 
 Strong has no API for training history, so its CSV export is the only way in. The
-upload page repeats these steps where you need them.
+imports page repeats these steps where you need them.
 
 1. **In the Strong app**, open your profile or its settings, choose **Export
    workouts** (some versions call it **Export data**) and save the CSV.
-2. **Upload** (`/upload/`) — choose the file, or drag it onto the page. It must be
+2. **Imports** (`/imports/`) — choose the file, or drag it onto the page. It must be
    the CSV Strong exports, at most 10 MB and at most 100,000 rows; columns the app
    does not read are ignored. Choosing it opens the preview.
 3. **Preview** (`/preview/`) — check the sessions, a sample of sets, and any

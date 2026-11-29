@@ -36,7 +36,7 @@
       <nav class="site-nav" aria-label="{% translate 'Main' %}">
         <a href="{% url 'sessions' %}"{% if request.resolver_match.url_name == 'sessions' %} class="active" aria-current="page"{% endif %}>{% translate "Sessions" %}</a>
         <a href="{% url 'reports' %}"{% if request.resolver_match.url_name == 'reports' or request.resolver_match.url_name == 'report_exercise' %} class="active" aria-current="page"{% endif %}>{% translate "Reports" %}</a>
-        <a href="{% url 'upload' %}"{% if request.resolver_match.url_name == 'upload' or request.resolver_match.url_name == 'preview' %} class="active" aria-current="page"{% endif %}>{% translate "Upload" %}</a>
+        <a href="{% url 'imports' %}"{% if request.resolver_match.url_name == 'imports' or request.resolver_match.url_name == 'preview' %} class="active" aria-current="page"{% endif %}>{% translate "Imports" %}</a>
         <a href="{% url 'muscles' %}"{% if request.resolver_match.url_name == 'muscles' %} class="active" aria-current="page"{% endif %}>{% translate "Muscles" %}</a>
       </nav>
       {% endif %}
@@ -63,9 +63,10 @@
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
             <label class="language-label" for="language-select">{% translate "Language" %}</label>
-            <select id="language-select" name="language">
+            <select id="language-select" name="language" data-language-select aria-describedby="language-reload">
               {% for code, name in LANGUAGES %}<option value="{{ code }}" lang="{{ code }}"{% if code == LANGUAGE_CODE %} selected{% endif %}>{{ name }}</option>{% endfor %}
             </select>
+            <p class="language-reload" id="language-reload" data-language-note hidden>{% translate "Choosing a language reloads the page." %}</p>
             <button class="btn btn-ghost btn-sm" type="submit">{% translate "Change" %}</button>
           </form>
           {% endif %}
@@ -107,5 +108,6 @@
   <script src="{% asset 'workouts/theme.js' %}" defer></script>
   <script src="{% asset 'workouts/releases.js' %}" defer></script>
   <script src="{% asset 'workouts/account.js' %}" defer></script>
+  <script src="{% asset 'workouts/language.js' %}" defer></script>
 </body>
 </html>

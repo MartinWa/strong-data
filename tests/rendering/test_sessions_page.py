@@ -111,8 +111,8 @@ def test_empty_state_states_the_state_once_and_leaves_the_action_to_the_button(c
 
     assert content.count("No sessions yet.") == 1
     assert content.count("Your imported workouts appear here, newest first.") == 1
-    assert "Upload a Strong CSV export" not in content
-    assert content.count(">Upload CSV export<") == 1
+    assert "Import a Strong CSV export" not in content
+    assert content.count(">Import CSV export<") == 1
 
 
 @pytest.mark.django_db

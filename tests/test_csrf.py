@@ -15,7 +15,7 @@ POST_ROUTES = (
     ("delete_token", {"pk": 1}),
     ("muscles", {}),
     ("tokens", {}),
-    ("upload", {}),
+    ("imports", {}),
     ("preview", {}),
 )
 

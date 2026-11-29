@@ -258,6 +258,9 @@ msgstr ""
 msgid "Choose a muscle group."
 msgstr "Välj en muskelgrupp."
 
+msgid "Choosing a language reloads the page."
+msgstr "Att välja ett språk laddar om sidan."
+
 msgid "Clear"
 msgstr "Rensa"
 
@@ -502,6 +505,9 @@ msgstr "Timmar"
 msgid "How to export from Strong"
 msgstr "Så exporterar du från Strong"
 
+msgid "Import a CSV export"
+msgstr "Importera en CSV-export"
+
 msgid "Import a CSV first, then create a token to read it over the API."
 msgstr ""
 "Importera en CSV först och skapa sedan en token för att läsa data via "
@@ -513,8 +519,14 @@ msgstr ""
 "Importera en CSV först; de gissade muskelgrupperna visas här och är redo att"
 " rättas."
 
+msgid "Import a Strong CSV export"
+msgstr "Importera en Strong CSV-export"
+
 msgid "Import a Strong CSV export to see reports here."
 msgstr "Importera en CSV-export från Strong för att se rapporter här."
+
+msgid "Import CSV export"
+msgstr "Importera CSV-export"
 
 msgid "Imported %(sessions)s and %(sets)s."
 msgstr "Importerade %(sessions)s och %(sets)s."
@@ -524,6 +536,9 @@ msgstr "Importerade %(sessions)s och %(sets)s. (%(notes)s)"
 
 msgid "Importing…"
 msgstr "Importerar…"
+
+msgid "Imports"
+msgstr "Importer"
 
 msgid "in progress"
 msgstr "pågår"
@@ -1205,18 +1220,6 @@ msgstr "Upp till 10 MB. Inget skrivs förrän du bekräftar på nästa sida."
 
 msgid "Update available"
 msgstr "Uppdatering tillgänglig"
-
-msgid "Upload"
-msgstr "Importera"
-
-msgid "Upload a CSV export"
-msgstr "Importera en CSV-export"
-
-msgid "Upload a Strong CSV export"
-msgstr "Importera en Strong CSV-export"
-
-msgid "Upload CSV export"
-msgstr "Importera CSV-export"
 
 msgid "Value"
 msgstr "Värde"
