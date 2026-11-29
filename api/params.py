@@ -1,7 +1,7 @@
 import re
 from datetime import date, datetime
 from typing import Annotated
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from ninja.params.models import Query as QueryField
 from ninja.params.models import QueryModel
@@ -162,7 +162,7 @@ def build_page(request, items, count, limit, offset):
         params.pop("offset", None)
         params.setdefault("limit", [str(limit)])
         params["offset"] = [str(new_offset)]
-        return request.path + "?" + urlencode(params, doseq=True)
+        return quote(request.path, safe="/%:@!$&'()*+,;=~") + "?" + urlencode(params, doseq=True)
 
     return {
         "items": items,

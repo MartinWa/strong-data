@@ -1,3 +1,4 @@
+import re
 from urllib.parse import quote
 
 import pytest
@@ -8,6 +9,11 @@ from tests.api.conftest import CSV
 from workouts.services import import_workouts_csv
 
 BASE = "/api/v1"
+LEGAL_URL = re.compile(r"^[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+$")
+
+
+def assert_legal_link(value, where):
+    assert LEGAL_URL.fullmatch(value), (where, value)
 
 
 class ConsumerClient:
@@ -43,6 +49,9 @@ class ConsumerClient:
                 "has_more",
             }
             items.extend(page["items"])
+            for key in ("next", "previous"):
+                if page[key] is not None:
+                    assert_legal_link(page[key], key)
             current = page["next"]
         assert len(items) == page["count"]
         return items

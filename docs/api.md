@@ -129,15 +129,16 @@ where the schema lists them. `program`, `exercise` and `muscle` match exactly an
 `program` is the derived value described above, so `program=Push Day` matches
 `Push Day #1` and `Push Day #2`.
 
-An empty `program` is the same as omitting it, so a dashboard's All option can
-always send the parameter.
+An empty `program`, `exercise` or `muscle` is the same as omitting it, so a
+dashboard's All option can always send the parameter.
 
 `program` is available on `/summary`, `/sessions`, `/sets`, every `/series/*`
 endpoint, every `/breakdown/*` endpoint, `/yearly`, `/yearly/pace`,
-`/yearly/curve`, both `/exercises/{name}/*` endpoints, `/records/est-1rm`,
-`/records/bodyweight` and `/records/personal-bests`. `start` and `end` are also
-accepted by the three record endpoints, so a record list can describe one period
-or one program instead of all history. Series `group_by` stays independent of the filter:
+`/yearly/curve`, `/exercises/{name}/progress`, `/exercises/{name}/records`,
+`/records/est-1rm`, `/records/bodyweight` and `/records/personal-bests`. `start`
+and `end` are also accepted by the three record endpoints, so a record list can
+describe one period or one program instead of all history. Series `group_by`
+stays independent of the filter:
 filtering to one program and grouping by program returns that single group.
 
 ## Summary
@@ -299,5 +300,5 @@ largest selection, which bounds the response at 3660 rows.
 
 With `weighted=true`, a session qualifies if it has at least one weighted set;
 with `weighted=false`, only sessions whose sets are all bodyweight qualify.
-`set_time` is the earliest set time in the session for session rows; session
+`start_time` is the earliest set time in the session for session rows; session
 `set_count` and `total_volume_kg` are stored at import time.
