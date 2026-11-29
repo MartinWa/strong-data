@@ -287,8 +287,8 @@ def _merge_once(user, parsed: ParsedWorkouts) -> ImportResult:
             ref = session_refs[key]
             if (
                 isinstance(ref, dict)
-                and ref["duration_min"] is None
                 and session.duration_min is not None
+                and (ref["duration_min"] is None or session.duration_min > ref["duration_min"])
             ):
                 WorkoutSession.objects.filter(id=ref["id"]).update(
                     duration_min=session.duration_min

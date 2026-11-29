@@ -56,7 +56,8 @@ What a re-import does with changes you made in Strong:
 | Deleted a workout | It stays stored — imports never delete. Use *Delete this session* inside the session on `/sessions/` (with undo), or *Delete all sessions* to remove everything |
 | Deleted or inserted a set mid-workout | The shifted sets import as extra rows |
 | Renamed an exercise or a workout | Its sets, or the whole session, import again as new rows; the old rows stay |
-| Same workout name twice on one day | Treated as one session |
+| Same workout name twice on one day | Treated as one session; the longest duration wins and the preview warns about the conflict |
+| One workout that crosses midnight | Split into two sessions, one per day, each carrying the workout's full duration |
 
 Muscle-group corrections are stored per exercise name and survive imports,
 including corrections for exercises the new export does not contain.

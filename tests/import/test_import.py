@@ -500,7 +500,7 @@ def test_a_concurrent_integrity_error_retries_and_skips(monkeypatch):
 
 
 @pytest.mark.django_db
-def test_duration_min_keeps_the_stored_value():
+def test_duration_min_rises_to_the_longest_imported_duration():
     user = get_user_model().objects.create_user(username="alice", password="x")
     import_workouts_csv(user, FIRST_EXPORT)
     longer = (
@@ -510,5 +510,20 @@ def test_duration_min_keeps_the_stored_value():
     )
 
     import_workouts_csv(user, longer)
+
+    assert WorkoutSession.objects.get(owner=user).duration_min == 60
+
+
+@pytest.mark.django_db
+def test_a_shorter_duration_never_replaces_a_stored_one():
+    user = get_user_model().objects.create_user(username="alice", password="x")
+    import_workouts_csv(user, FIRST_EXPORT)
+    shorter = (
+        HEADER
+        + "\n".join(row.replace("54m", "30m") for row in FIRST_EXPORT.splitlines()[1:])
+        + "\n"
+    )
+
+    import_workouts_csv(user, shorter)
 
     assert WorkoutSession.objects.get(owner=user).duration_min == 54
