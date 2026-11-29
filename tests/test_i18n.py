@@ -239,7 +239,9 @@ def test_swedish_chart_geometry_keeps_decimal_points(client, reader):
 
 @pytest.mark.django_db
 def test_the_upload_limit_attribute_stays_machine_readable_in_swedish(client, reader):
-    body = with_language(signed_in(client, reader), SWEDISH).get(reverse("upload")).content.decode()
+    body = (
+        with_language(signed_in(client, reader), SWEDISH).get(reverse("imports")).content.decode()
+    )
 
     assert f'data-max-bytes="{MAX_UPLOAD_BYTES}"' in body
 
@@ -274,8 +276,10 @@ def test_the_server_error_page_is_translated():
 
 
 @pytest.mark.django_db
-def test_the_swedish_upload_page_translates_the_form_and_the_parser_error(client, reader):
-    page = with_language(signed_in(client, reader), SWEDISH).get(reverse("upload")).content.decode()
+def test_the_swedish_imports_page_translates_the_form_and_the_parser_error(client, reader):
+    page = (
+        with_language(signed_in(client, reader), SWEDISH).get(reverse("imports")).content.decode()
+    )
 
     assert "Importera en Strong CSV-export" in page
     assert "Dra en CSV-export hit" in page
@@ -283,7 +287,7 @@ def test_the_swedish_upload_page_translates_the_form_and_the_parser_error(client
     refused = (
         with_language(signed_in(client, reader), SWEDISH)
         .post(
-            reverse("upload"),
+            reverse("imports"),
             {"csv_file": SimpleUploadedFile("export.csv", b"Date,Workout Name\n2026-01-05,Push\n")},
         )
         .content.decode()
@@ -303,7 +307,7 @@ WARNING_CSV = (
 def test_a_staged_preview_translates_its_warning_causes_when_the_language_changes(client, reader):
     signed_in(client, reader)
     upload = client.post(
-        reverse("upload"),
+        reverse("imports"),
         {
             "csv_file": SimpleUploadedFile(
                 "export.csv", WARNING_CSV.encode(), content_type="text/csv"

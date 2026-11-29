@@ -436,6 +436,11 @@ pre code {
 
 .account-menu .logout .btn {
   width: 100%;
+  justify-content: flex-end;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text);
 }
 
 .theme-icon-moon {
@@ -466,7 +471,7 @@ main.container {
 .footer-inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 1rem;
   flex-wrap: wrap;
   padding-top: 1rem;

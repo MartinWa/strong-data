@@ -5,7 +5,7 @@ from . import views
 
 urlpatterns = [
     path("", RedirectView.as_view(pattern_name="sessions", permanent=False)),
-    path("upload/", views.upload, name="upload"),
+    path("imports/", views.imports, name="imports"),
     path("preview/", views.preview, name="preview"),
     path("sessions/", views.sessions, name="sessions"),
     path("sessions/delete/", views.delete_sessions, name="delete_sessions"),

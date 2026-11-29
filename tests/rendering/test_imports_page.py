@@ -49,16 +49,16 @@ def signed_in(client, username="alice"):
 
 def upload(client, text=MINIMAL):
     return client.post(
-        reverse("upload"),
+        reverse("imports"),
         {"csv_file": SimpleUploadedFile("export.csv", text.encode(), content_type="text/csv")},
     )
 
 
 @pytest.mark.django_db
-def test_upload_page_says_nothing_about_replacing_on_a_first_run(client):
+def test_imports_page_says_nothing_about_replacing_on_a_first_run(client):
     signed_in(client)
 
-    content = client.get(reverse("upload")).content.decode()
+    content = client.get(reverse("imports")).content.decode()
 
     assert "This is your first import." not in content
     assert "nothing will be replaced" not in content
@@ -67,11 +67,11 @@ def test_upload_page_says_nothing_about_replacing_on_a_first_run(client):
 
 
 @pytest.mark.django_db
-def test_upload_page_says_nothing_about_replacing_once_sessions_exist(client):
+def test_imports_page_says_nothing_about_replacing_once_sessions_exist(client):
     user = signed_in(client)
     import_workouts_csv(user, TWO_SESSIONS)
 
-    content = client.get(reverse("upload")).content.decode()
+    content = client.get(reverse("imports")).content.decode()
 
     assert "This is your first import." not in content
     assert "replaces" not in content
@@ -79,10 +79,10 @@ def test_upload_page_says_nothing_about_replacing_once_sessions_exist(client):
 
 
 @pytest.mark.django_db
-def test_upload_page_explains_how_to_export_from_strong(client):
+def test_imports_page_explains_how_to_export_from_strong(client):
     signed_in(client)
 
-    content = client.get(reverse("upload")).content.decode()
+    content = client.get(reverse("imports")).content.decode()
 
     assert "<summary>How to export from Strong</summary>" in content
     assert "Export workouts" in content
@@ -93,7 +93,7 @@ def test_upload_page_explains_how_to_export_from_strong(client):
 def test_upload_field_states_the_size_limit_and_is_described_by_it(client):
     signed_in(client)
 
-    content = client.get(reverse("upload")).content.decode()
+    content = client.get(reverse("imports")).content.decode()
 
     assert 'aria-describedby="id_csv_file_helptext"' in content
     assert 'id="id_csv_file_helptext"' in content
@@ -104,7 +104,7 @@ def test_upload_field_states_the_size_limit_and_is_described_by_it(client):
 def test_upload_autosubmits_when_a_file_is_chosen(client):
     signed_in(client)
 
-    content = client.get(reverse("upload")).content.decode()
+    content = client.get(reverse("imports")).content.decode()
 
     assert "data-upload-form" in content
     assert 'src="/static/workouts/upload.js"' in content
@@ -117,7 +117,7 @@ def test_upload_autosubmits_when_a_file_is_chosen(client):
 def test_upload_size_limit_reaches_the_browser_from_the_server_constant(client):
     signed_in(client)
 
-    content = client.get(reverse("upload")).content.decode()
+    content = client.get(reverse("imports")).content.decode()
 
     assert f'data-max-bytes="{MAX_UPLOAD_BYTES}"' in content
     assert f'data-too-large="{TOO_LARGE_MESSAGE}"' in content
@@ -129,7 +129,7 @@ def test_upload_size_limit_reaches_the_browser_from_the_server_constant(client):
 def test_upload_picker_only_offers_csv_files(client):
     signed_in(client)
 
-    content = client.get(reverse("upload")).content.decode()
+    content = client.get(reverse("imports")).content.decode()
 
     assert 'accept=".csv,text/csv"' in content
 
@@ -404,7 +404,7 @@ def test_visiting_preview_without_a_pending_import_explains_the_redirect(client)
 
     response = client.get(reverse("preview"), follow=True)
 
-    assert response.redirect_chain == [(reverse("upload"), 302)]
+    assert response.redirect_chain == [(reverse("imports"), 302)]
     content = response.content.decode()
     assert "Your preview expired or was not found. Upload the CSV again." in content
 
@@ -413,7 +413,7 @@ def test_visiting_preview_without_a_pending_import_explains_the_redirect(client)
 def test_the_picker_sits_in_a_dropzone_that_keeps_the_file_input(client):
     signed_in(client)
 
-    content = client.get(reverse("upload")).content.decode()
+    content = client.get(reverse("imports")).content.decode()
 
     assert '<div class="dropzone" data-dropzone>' in content
     assert "Drag a CSV export here" in content

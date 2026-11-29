@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load assets i18n l10n %}
-{% block title %}{% translate "Upload" %} — strong-data{% endblock %}
+{% block title %}{% translate "Imports" %} — strong-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'workouts/upload.js' %}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>{% translate "Upload a Strong CSV export" %}</h1>
+  <h1>{% translate "Import a Strong CSV export" %}</h1>
   <p class="lede">{% translate "Parse the export and review it before anything is written to your account." %}</p>
 </div>
 

@@ -23,7 +23,7 @@ def stage_preview(client, text=MINIMAL):
     user = get_user_model().objects.create_user(username="alice", password="x")
     client.force_login(user)
     response = client.post(
-        reverse("upload"),
+        reverse("imports"),
         {"csv_file": SimpleUploadedFile("export.csv", text.encode(), content_type="text/csv")},
     )
     assert response.status_code == 302

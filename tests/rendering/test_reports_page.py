@@ -136,12 +136,12 @@ def test_range_without_sessions_offers_way_back_and_hides_blocks(signed_in):
     assert "Training load" not in content
 
 
-def test_no_sessions_at_all_shows_the_upload_call_to_action(client, db):
+def test_no_sessions_at_all_shows_the_imports_call_to_action(client, db):
     user = get_user_model().objects.create_user(username="empty", password="x")
     client.force_login(user)
     content = client.get(reverse("reports")).content.decode()
     assert "No sessions yet." in content
-    assert "Upload CSV export" in content
+    assert "Import CSV export" in content
     assert "report-toolbar" not in content
     assert "<svg" in content
 
