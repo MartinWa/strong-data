@@ -3,6 +3,7 @@
 {% block title %}{{ exercise }} — {% translate "Reports" %} — strong-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'workouts/filters.js' %}" defer></script>
+<script src="{% asset 'workouts/keep-scroll.js' %}" defer></script>
 <script src="{% asset 'workouts/print.js' %}" defer></script>
 {% endblock %}
 {% block content %}
@@ -47,6 +48,12 @@
   <div class="chart-wrap">
     {% include "workouts/partials/report_chart.html" with chart=chart %}
   </div>
+  {% if volume_chart %}
+  <div class="card-head"><h2>{% translate "Set total weight" %}</h2><span class="muted small">{% translate "Heaviest set of each session, weight × reps" %}</span></div>
+  <div class="chart-wrap">
+    {% include "workouts/partials/report_chart.html" with chart=volume_chart %}
+  </div>
+  {% endif %}
   <details class="data-table" data-print-open>
     <summary>{% translate "Show the numbers" %}</summary>
     <div class="table-wrap">
@@ -59,12 +66,13 @@
             <th scope="col" class="num">{% translate "Est. 1RM" %}</th>
             <th scope="col" class="num">{% translate "Top weight" %}</th>
             <th scope="col" class="num">{% translate "Max reps" %}</th>
+            <th scope="col" class="num">{% translate "Best set" %}</th>
             <th scope="col" class="num">{% translate "Volume" %}</th>
           </tr>
         </thead>
         <tbody>
           {% for row in table_rows %}
-          <tr><td>{{ row.date }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.estimate }}</td><td class="num">{{ row.top_weight }}</td><td class="num">{{ row.reps }}</td><td class="num">{{ row.volume }}</td></tr>
+          <tr><td>{{ row.date }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.estimate }}</td><td class="num">{{ row.top_weight }}</td><td class="num">{{ row.reps }}</td><td class="num">{{ row.best_set }}</td><td class="num">{{ row.volume }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

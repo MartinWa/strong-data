@@ -134,8 +134,9 @@ dashboard's All option can always send the parameter.
 
 `program` is available on `/summary`, `/sessions`, `/sets`, every `/series/*`
 endpoint, every `/breakdown/*` endpoint, `/yearly`, `/yearly/pace`,
-`/yearly/curve`, `/exercises/{name}/progress`, `/exercises/{name}/records`,
-`/records/est-1rm`, `/records/bodyweight` and `/records/personal-bests`. `start`
+`/yearly/curve`, `/yearly/weekly-sessions`, `/exercises/{name}/progress`,
+`/exercises/{name}/records`, `/records/est-1rm`, `/records/bodyweight` and
+`/records/personal-bests`. `start`
 and `end` are also accepted by the three record endpoints, so a record list can
 describe one period or one program instead of all history. Series `group_by`
 stays independent of the filter:
@@ -295,6 +296,41 @@ sessions still appears as a zero line; a day without a session repeats the
 previous cumulative value. A chart drawn from `day_of_year` therefore compares
 years directly, while `date` remains the real date in that year. Ten years is the
 largest selection, which bounds the response at 3660 rows.
+
+`GET /yearly/weekly-sessions` is the same comparison counted in workouts instead of
+weight, one row per week instead of per day. It takes the same `year`, `years`,
+`as_of` and `program` parameters with the same meanings and the same guards.
+
+`items` holds `{year, week, week_start, sessions}`. A week is an ISO week, so
+January 1 always falls in week 1 of its own year, a 53-week year has 53 rows, and
+`week_start` is that week's Monday — which can be in the previous December. A
+session counts in the ISO week of its own date, so the sums per year equal
+`/yearly`. Earlier years are zero-filled and a requested year without sessions
+still appears as a zero line; the compared year stops at the week containing
+`as_of`, so its later weeks are omitted rather than zero-filled. Ten years is the
+largest selection, which bounds the response at 530 rows.
+
+`GET /exercise-progress` answers the same question for every exercise at once, as
+a table over a range rather than one series:
+
+| Field | Meaning |
+| --- | --- |
+| `sessions`, `sets` | Sessions in the range containing the exercise, and sets performed |
+| `weighted` | False when every set had no weight, in which case the values below count reps |
+| `first_value`, `last_value` | The best set of the first and of the last session in the range, `weight_kg * reps` |
+| `best_value`, `best_date` | The best set across the range and when it happened |
+| `best_est_1rm_kg`, `best_est_1rm_date` | Best stored estimated 1RM in the range; `null` for bodyweight |
+| `last_change_date`, `last_change_direction` | The most recent session whose best set differed from the previous session's, and `up` or `down`; `null` when the value never changed in the range |
+
+Rows are ordered by sets descending, then exercise name, so the most-trained
+exercise comes first. `muscle_group` follows your corrections, and is `Other` when
+an exercise has no mapping. Every exercise with at least one set in the range
+appears, so the response has no `limit`. `start`, `end` and `program` behave as
+everywhere else, with the same 1830-day guard.
+
+`/exercises/{name}/progress` rows also carry `best_set_volume_kg`, the largest
+`weight_kg * reps` among that session's sets, next to `volume_kg`, which is the
+session's total tonnage.
 
 ## Raw endpoints
 

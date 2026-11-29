@@ -537,9 +537,87 @@ def progress_data(user, name, start, end, group_by, program):
                 "best_est_1rm_kg": round2(max(estimates)) if estimates else None,
                 "top_weight_kg": round2(max(weights)) if weights else None,
                 "max_reps": max(row["reps"] for row in entries),
+                "best_set_volume_kg": round2(
+                    max((row["volume_kg"] or Decimal(0) for row in entries), default=Decimal(0))
+                ),
                 "volume_kg": round2(sum((row["volume_kg"] for row in entries), Decimal(0))),
             }
         )
+    return {"count": len(items), "items": items}
+
+
+def exercise_progress_data(user, start, end, program):
+    mapping = muscle_map(user)
+    grouped = defaultdict(list)
+    for row in owned_sets(user, start=start, end=end, program=program).values(
+        "exercise__name",
+        "session_id",
+        "session__session_date",
+        "volume_kg",
+        "reps",
+        "est_1rm_kg",
+    ):
+        grouped[(row["exercise__name"], row["session_id"])].append(row)
+
+    by_exercise = defaultdict(list)
+    for (name, _session_id), rows in grouped.items():
+        by_exercise[name].append(rows)
+
+    items = []
+    for name, groups in by_exercise.items():
+        groups.sort(
+            key=lambda rows: (
+                rows[0]["session__session_date"],
+                min(row["volume_kg"] or Decimal(0) for row in rows),
+            )
+        )
+        points = []
+        for rows in groups:
+            volumes = [row["volume_kg"] or Decimal(0) for row in rows]
+            estimates = [row["est_1rm_kg"] for row in rows if row["est_1rm_kg"] is not None]
+            points.append(
+                {
+                    "date": rows[0]["session__session_date"],
+                    "sets": len(rows),
+                    "volume": max(volumes),
+                    "reps": max(row["reps"] for row in rows),
+                    "est_1rm": max(estimates) if estimates else None,
+                }
+            )
+
+        weighted = any(point["volume"] > 0 for point in points)
+        value_key = "volume" if weighted else "reps"
+        best = max(points, key=lambda point: point[value_key])
+        estimates = [point for point in points if point["est_1rm"] is not None]
+        best_estimate = max(estimates, key=lambda point: point["est_1rm"]) if estimates else None
+
+        change = None
+        for previous, current in zip(points, points[1:], strict=False):
+            if current[value_key] != previous[value_key]:
+                change = {
+                    "date": current["date"],
+                    "direction": "up" if current[value_key] > previous[value_key] else "down",
+                }
+
+        items.append(
+            {
+                "exercise": name,
+                "muscle_group": mapping.get(name, "Other"),
+                "sessions": len(points),
+                "sets": sum(point["sets"] for point in points),
+                "weighted": weighted,
+                "first_value": float(points[0][value_key]),
+                "last_value": float(points[-1][value_key]),
+                "best_value": float(best[value_key]),
+                "best_date": best["date"].isoformat(),
+                "best_est_1rm_kg": round2(best_estimate["est_1rm"]) if best_estimate else None,
+                "best_est_1rm_date": (best_estimate["date"].isoformat() if best_estimate else None),
+                "last_change_date": change["date"].isoformat() if change else None,
+                "last_change_direction": change["direction"] if change else None,
+            }
+        )
+
+    items.sort(key=lambda item: (-item["sets"], item["exercise"]))
     return {"count": len(items), "items": items}
 
 
@@ -870,6 +948,56 @@ def curve_data(user, year, years, as_of, program):
                 break
             current += timedelta(days=1)
 
+    return {"year": year, "years": years, "count": len(items), "items": items}
+
+
+def _week_bounds(years, year, cutoff):
+    bounds = Q()
+    for value in years:
+        bounds |= Q(
+            session_date__gte=date(value, 1, 1) - timedelta(days=7),
+            session_date__lte=(cutoff if value == year else date(value, 12, 31))
+            + timedelta(days=7),
+        )
+    return bounds
+
+
+def _iso_weeks(year):
+    return date(year, 12, 28).isocalendar()[1]
+
+
+def weekly_sessions_data(user, year, years, as_of, program):
+    cutoff = _cutoff(year, as_of)
+    with transaction.atomic():
+        rows = list(
+            owned_sessions(user, program=program)
+            .filter(_week_bounds(years, year, cutoff))
+            .values("session_date")
+            .annotate(sessions=Count("id"))
+            .order_by()
+        )
+    included = set(years)
+    counts = defaultdict(int)
+    for row in rows:
+        iso_year, iso_week, _ = row["session_date"].isocalendar()
+        if iso_year in included:
+            counts[(iso_year, iso_week)] += row["sessions"]
+
+    items = []
+    for value in years:
+        final = cutoff if value == year else date(value, 12, 31)
+        for week in range(1, _iso_weeks(value) + 1):
+            start = date.fromisocalendar(value, week, 1)
+            if start > final:
+                break
+            items.append(
+                {
+                    "year": value,
+                    "week": week,
+                    "week_start": start.isoformat(),
+                    "sessions": counts.get((value, week), 0),
+                }
+            )
     return {"year": year, "years": years, "count": len(items), "items": items}
 
 

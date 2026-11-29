@@ -3,8 +3,13 @@ from urllib.parse import urlencode
 
 import pytest
 
-from api.queries import muscle_totals, personal_best_data, yearly_data
-from workouts.reports import build_report, series_for_range
+from api.queries import (
+    exercise_progress_data,
+    muscle_totals,
+    personal_best_data,
+    yearly_data,
+)
+from workouts.reports import build_report, format_int, series_for_range
 
 BASE = "/api/v1"
 TODAY = date(2026, 2, 10)
@@ -125,16 +130,40 @@ def test_personal_best_parity(auth, alice, range_key, program):
     assert body["items"] == rows["items"]
 
 
-def test_yearly_parity(auth, alice):
+def test_set_progress_parity(auth, alice):
+    context = report_context(alice, "12w", None)
+    resolved = context["range"]
+    rows = exercise_progress_data(alice, resolved["start"], resolved["end"], None)["items"]
+    body = auth.get(
+        BASE
+        + f"/exercise-progress?start={resolved['start'].isoformat()}"
+        + f"&end={resolved['end'].isoformat()}"
+    ).json()
+    assert body["items"] == rows
+    assert context["set_progress"]["count"] == len(rows)
+    assert [row["exercise"] for row in context["set_progress"]["rows"]] == [
+        item["exercise"] for item in rows
+    ]
+
+
+def test_weekly_totals_parity(auth, alice):
     context = build_report(alice, {"range": "12w"}, TODAY)
-    body = auth.get(BASE + "/yearly").json()
-    by_year = {row["year"]: row for row in body["items"]}
-    for row in context["yearly"]["totals_rows"]:
-        expected = by_year[row["year"]]
-        assert row["sessions"] == expected["sessions"]
-        assert row["sets"] == expected["sets"]
-        assert row["volume"] == f"{expected['volume_t']:.1f} t"
-        assert row["hours"] == f"{expected['hours']:.1f} h"
+    yearly = context["weekly"]
+    years = ",".join(str(year) for year in sorted(yearly["drawn"]))
+    body = auth.get(
+        BASE
+        + f"/yearly/weekly-sessions?year={yearly['focus']}&as_of={TODAY.isoformat()}"
+        + f"&years={years}"
+    ).json()
+    weeks = {}
+    for item in body["items"]:
+        weeks.setdefault(item["year"], []).append(item["sessions"])
+
+    totals = {item["year"]: item for item in yearly_data(alice, None)["items"]}
+    for row in yearly["totals_rows"]:
+        assert row["sessions"] == format_int(totals[row["year"]]["sessions"])
+        assert row["sessions"] == format_int(sum(weeks[row["year"]]))
+        assert row["best_week"] == format_int(max(weeks[row["year"]]))
 
 
 def test_all_range_uses_the_same_numbers_as_dateless_endpoints(auth, alice):

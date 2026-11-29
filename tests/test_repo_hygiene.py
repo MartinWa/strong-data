@@ -259,7 +259,7 @@ def test_development_compose_needs_no_env_file():
 
     assert "env_file" not in text
     assert "target: development" in text
-    assert "127.0.0.1:8000:8000" in text
+    assert "127.0.0.1:8002:8000" in text
 
 
 def test_restore_docs_stop_copy_rechown_and_start():

@@ -177,3 +177,22 @@ def test_single_session_chart_draws_a_marker(client, db):
     content = response.content.decode()
     assert "chart-dot" in content
     assert "<circle" in content
+
+
+def test_exercise_report_charts_the_set_total_weight(client, weighted_user):
+    client.force_login(weighted_user)
+    response = client.get(reverse("report_exercise", kwargs={"name": "Bench Press (Barbell)"}))
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Set total weight" in content
+    assert "Heaviest set of each session, weight × reps" in content
+    assert response.context["volume_chart"]["kind"] == "lines"
+    assert response.context["table_rows"][0]["best_set"].endswith("kg")
+
+
+def test_bodyweight_exercise_skips_the_set_total_weight_chart(client, bodyweight_user):
+    client.force_login(bodyweight_user)
+    response = client.get(reverse("report_exercise", kwargs={"name": "Pull Up"}))
+    assert response.status_code == 200
+    assert response.context["volume_chart"] is None
+    assert "Set total weight" not in response.content.decode()

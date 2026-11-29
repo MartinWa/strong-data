@@ -110,13 +110,18 @@ docker compose -f compose.development.yaml down
 ## Container development
 
 `compose.development.yaml` is a standalone development stack. It builds the
-`development` image target, serves on `127.0.0.1:8000` only, needs no `.env`, and
+`development` image target, serves on `127.0.0.1:8002` only, needs no `.env`, and
 keeps all state — database, virtualenv, caches — on named volumes while your
 working copy is bind-mounted into the container:
 
 ```sh
 docker compose -f compose.development.yaml up --build
 ```
+
+Port `8000` belongs to another application on this host, so both this stack and the
+local-build stack below publish loopback `8002`. Only one of them can run at a
+time: the second start fails with `Bind for 127.0.0.1:8002 failed: port is already
+allocated`. Stop the other stack first.
 
 Rebuild after a dependency change so the seeded virtualenv is refreshed from the
 image. It also compiles the translation catalogue at startup: the `.po` files come

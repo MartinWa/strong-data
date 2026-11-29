@@ -179,7 +179,7 @@ def test_svg_charts_are_accessible_and_numeric(signed_in):
     content = signed_in.get(reverse("reports")).content.decode()
     assert 'role="img"' in content
     assert 'aria-label="Volume per week' in content
-    assert 'aria-label="Cumulative volume' in content
+    assert 'aria-label="Workouts per week' in content
     for match in re.finditer(r'(?:x|y|width|height|points|dx|dy)="([^"]*)"', content):
         value = match.group(1).lower()
         assert "nan" not in value
@@ -276,23 +276,42 @@ def test_ten_year_history_renders_the_all_chart(client, db):
 def test_data_tables_and_print_attributes(signed_in):
     content = signed_in.get(reverse("reports")).content.decode()
     assert "Show the numbers" in content
-    assert "Yearly totals" in content
-    assert "Cumulative volume by month" in content
+    assert "Workouts by year" in content
     assert "data-print-open" in content
     assert "workouts/print.js" in content
+    assert "workouts/keep-scroll.js" in content
 
 
-def test_yearly_lines_and_legend_share_one_order(signed_in):
-    yearly = signed_in.get(reverse("reports")).context["yearly"]
-    assert [line["label"] for line in yearly["chart"]["lines"]] == [
-        str(year) for year in yearly["drawn"]
-    ]
+def test_year_chips_do_not_jump_the_page(signed_in):
+    response = signed_in.get(reverse("reports"))
+    content = response.content.decode()
+    chips = re.findall(r'href="([^"]*year=\d{4}[^"]*)"', content)
+    assert len(chips) == len(response.context["weekly"]["year_links"])
+    assert not [chip for chip in chips if "#" in chip]
+    assert "#yearly" not in content
+
+    script = Path(finders.find("workouts/keep-scroll.js")).read_text(encoding="utf-8")
+    assert "strong-data:keep-scroll" in script
+    assert "window.scrollTo(0, offset)" in script
+    assert 'event.target.closest("a[href]")' in script
+    assert 'form.hasAttribute("data-filter-form")' in script
+    assert "url.pathname === window.location.pathname" in script
+
+
+def test_weekly_chart_draws_only_the_focus_year(signed_in):
+    yearly = signed_in.get(reverse("reports")).context["weekly"]
+    chart = yearly["chart"]
+    assert chart["kind"] == "bars"
+    assert len(chart["bars"]) == len([item for item in range(len(chart["bars"]))])
+    assert len(chart["bars"]) <= 53
+    assert chart["aria_label"].endswith(str(yearly["focus"]))
+    assert yearly["drawn"][0] == yearly["focus"]
 
 
 def test_unicode_digit_year_does_not_crash(signed_in):
     response = signed_in.get(reverse("reports") + "?year=%C2%B2")
     assert response.status_code == 200
-    assert response.context["yearly"]["focus"] == timezone.localdate().year
+    assert response.context["weekly"]["focus"] == timezone.localdate().year
 
 
 def test_report_grid_can_shrink_below_its_preferred_width():
@@ -302,14 +321,14 @@ def test_report_grid_can_shrink_below_its_preferred_width():
 
 
 def test_yearly_current_year_footer_and_past_year_footer(signed_in):
-    current = signed_in.get(reverse("reports")).context["yearly"]
+    current = signed_in.get(reverse("reports")).context["weekly"]
     assert current["focus"] == timezone.localdate().year
     assert current["footer"]["kind"] == "current"
     assert current["footer"]["can_project"] is False or current["footer"]["projected"]
 
     previous_year = timezone.localdate().year - 1
     response = signed_in.get(reverse("reports") + f"?year={previous_year}")
-    past = response.context["yearly"]
+    past = response.context["weekly"]
     assert past["focus"] == previous_year
     assert past["footer"]["kind"] == "past"
     assert "projected" not in past["footer"]
@@ -321,7 +340,7 @@ def test_yearly_current_year_footer_and_past_year_footer(signed_in):
 def test_invalid_year_falls_back_without_an_error(signed_in):
     response = signed_in.get(reverse("reports") + "?year=1800")
     assert response.status_code == 200
-    assert response.context["yearly"]["focus"] == timezone.localdate().year
+    assert response.context["weekly"]["focus"] == timezone.localdate().year
 
 
 def test_one_year_of_data_has_no_comparison_legend(client, db):
@@ -344,16 +363,18 @@ def test_january_focus_withholds_the_projection(client, db):
         HEADER + row(date(2026, 1, 5), "Push", "30m", "Bench Press (Barbell)", 1, 80, 5),
     )
     context = build_report(user, {}, date(2026, 1, 10))
-    assert context["yearly"]["footer"]["kind"] == "current"
-    assert context["yearly"]["footer"]["can_project"] is False
-    assert context["yearly"]["footer"]["projected"] is None
+    for card in ("weekly", "yearly"):
+        assert context[card]["footer"]["kind"] == "current"
+        assert context[card]["footer"]["can_project"] is False
+        assert context[card]["footer"]["projected"] is None
 
     later = build_report(user, {}, date(2026, 2, 15))
-    assert later["yearly"]["footer"]["can_project"] is True
-    assert later["yearly"]["footer"]["projected"] is not None
+    for card in ("weekly", "yearly"):
+        assert later[card]["footer"]["can_project"] is True
+        assert later[card]["footer"]["projected"] is not None
 
 
-def test_yearly_curve_covers_a_past_focus_year_fully(client, db):
+def test_weekly_chart_covers_a_past_focus_year_fully(client, db):
     user = get_user_model().objects.create_user(username="past", password="x")
     import_workouts_csv(
         user,
@@ -362,9 +383,97 @@ def test_yearly_curve_covers_a_past_focus_year_fully(client, db):
         + row(date(2025, 6, 1), "Push", "30m", "Bench Press (Barbell)", 1, 80, 5),
     )
     context = build_report(user, {"range": "all", "year": "2024"}, date(2026, 3, 1))
-    assert context["yearly"]["focus"] == 2024
-    line = context["yearly"]["chart"]["lines"][0]
-    assert line["points"].count(",") == 366
+    yearly = context["weekly"]
+    assert yearly["focus"] == 2024
+    bars = yearly["chart"]["bars"]
+    assert len(bars) == 52
+    assert sum(1 for bar in bars if bar["title"].endswith(": 1")) == 1
+    assert not any(bar["partial"] for bar in bars)
+    assert yearly["totals_rows"][0]["sessions"] == "1"
+
+
+def test_weekly_card_counts_match_the_yearly_totals(signed_in, db):
+    context = signed_in.get(reverse("reports") + "?range=all&year=2025").context["weekly"]
+    rows = {row["year"]: row for row in context["totals_rows"]}
+    bars = context["chart"]["bars"]
+    assert rows[2025]["sessions"] == "1"
+    assert rows[2025]["best_week"] == "1"
+    assert len([bar for bar in bars if bar["title"].endswith(": 1")]) == 1
+    assert context["focus"] == 2025
+
+
+def test_weekly_card_marks_the_running_week_only_for_the_current_year(signed_in):
+    current = signed_in.get(reverse("reports")).context["weekly"]["chart"]["bars"]
+    assert current[-1]["partial"] is True
+    assert "in progress" in current[-1]["title"]
+    assert not any(bar["partial"] for bar in current[:-1])
+
+
+def test_set_progress_card_lists_exercises_in_the_range(signed_in):
+    response = signed_in.get(reverse("reports"))
+    content = response.content.decode()
+    assert "Set progress" in content
+    assert "Best set (weight × reps) per exercise" in content
+
+    card = response.context["set_progress"]
+    assert card["has_rows"]
+    names = [row["exercise"] for row in card["rows"]]
+    assert names[0] == "Bench Press (Barbell)"
+    first = card["rows"][0]
+    assert first["sessions"] and first["sets"]
+    assert first["best"].endswith("kg")
+    assert first["best_1rm"].endswith("kg")
+    assert first["url"].startswith("/reports/exercise/")
+
+
+def test_set_progress_card_is_empty_without_sets(client, db):
+    user = get_user_model().objects.create_user(username="nosets", password="x")
+    client.force_login(user)
+    content = client.get(reverse("reports")).content.decode()
+    assert "Set progress" not in content
+
+
+def test_the_two_year_cards_come_first_and_share_one_grid(signed_in):
+    content = signed_in.get(reverse("reports")).content.decode()
+    grid = content.index('<div class="report-grid">')
+    block = content[grid : content.rindex("<section", 0, content.index("Set progress"))]
+    assert block.count('<section class="card report-card">') == 2
+    assert "Workouts per week" in block
+    assert "This year vs previous" in block
+    assert content.index("Workouts per week") < content.index("This year vs previous")
+    assert grid < content.index("Set progress") < content.index("Training load")
+
+
+def test_volume_card_is_back_next_to_the_weekly_one(signed_in):
+    response = signed_in.get(reverse("reports"))
+    content = response.content.decode()
+    assert "Workouts per week" in content
+    assert "This year vs previous" in content
+    assert "Cumulative volume by month" in content
+    assert "Yearly totals" in content
+
+    volume = response.context["yearly"]
+    weekly = response.context["weekly"]
+    assert volume["focus"] == weekly["focus"]
+    assert volume["chart"]["kind"] == "lines"
+    assert weekly["chart"]["kind"] == "bars"
+    assert len(volume["month_rows"]) == 12
+    assert volume["totals_rows"][0]["volume"].endswith(" t")
+
+
+def test_volume_card_covers_a_past_focus_year_fully(client, db):
+    user = get_user_model().objects.create_user(username="pastvol", password="x")
+    import_workouts_csv(
+        user,
+        HEADER
+        + row(date(2024, 6, 1), "Push", "30m", "Bench Press (Barbell)", 1, 70, 5)
+        + row(date(2025, 6, 1), "Push", "30m", "Bench Press (Barbell)", 1, 80, 5),
+    )
+    context = build_report(user, {"range": "all", "year": "2024"}, date(2026, 3, 1))
+    volume = context["yearly"]
+    assert volume["focus"] == 2024
+    assert volume["chart"]["lines"][0]["points"].count(",") == 366
+    assert context["weekly"]["focus"] == 2024
 
 
 def test_query_count_is_bounded(signed_in):

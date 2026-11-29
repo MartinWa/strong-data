@@ -26,6 +26,11 @@ msgid_plural "%(count)s exercises"
 msgstr[0] "%(count)s övning"
 msgstr[1] "%(count)s övningar"
 
+msgid "%(count)s rep"
+msgid_plural "%(count)s reps"
+msgstr[0] "%(count)s rep"
+msgstr[1] "%(count)s reps"
+
 msgid "%(count)s session"
 msgid_plural "%(count)s sessions"
 msgstr[0] "%(count)s pass"
@@ -60,6 +65,11 @@ msgid "%(day)s: %(n)s session, %(volume)s"
 msgid_plural "%(day)s: %(n)s sessions, %(volume)s"
 msgstr[0] "%(day)s: %(n)s pass, %(volume)s"
 msgstr[1] "%(day)s: %(n)s pass, %(volume)s"
+
+msgid "%(days)s day ago"
+msgid_plural "%(days)s days ago"
+msgstr[0] "%(days)s dag sedan"
+msgstr[1] "%(days)s dagar sedan"
 
 msgid "%(exercise)s → %(group)s saved."
 msgstr "%(exercise)s → %(group)s sparat."
@@ -221,14 +231,29 @@ msgstr "apr"
 msgid "Aug"
 msgstr "aug"
 
+msgid "Best 1RM"
+msgstr "Bästa 1RM"
+
 msgid "Best lifts & PRs"
 msgstr "Bästa lyft och PR"
+
+msgid "Best set"
+msgstr "Bästa set"
+
+msgid "Best set (weight × reps) per exercise"
+msgstr "Bästa set (vikt × reps) per övning"
+
+msgid "Best set per exercise in %(period)s"
+msgstr "Bästa set per övning i %(period)s"
 
 msgid "Best set per rep count for %(exercise)s"
 msgstr "Bästa set per repsantal för %(exercise)s"
 
 msgid "Best set per session for %(exercise)s"
 msgstr "Bästa set per pass för %(exercise)s"
+
+msgid "Best week"
+msgstr "Bästa vecka"
 
 msgid "Bodyweight"
 msgstr "Kroppsvikt"
@@ -496,6 +521,9 @@ msgstr ""
 "Grupper du namngav själv. Raderar du en återgår övningarna som använder den "
 "till den gissade gruppen; inbyggda grupper listas inte."
 
+msgid "Heaviest set of each session, weight × reps"
+msgstr "Tyngsta setet i varje pass, vikt × reps"
+
 msgid "Hide password"
 msgstr "Dölj lösenordet"
 
@@ -584,6 +612,9 @@ msgstr "jun"
 
 msgid "Language"
 msgstr "Språk"
+
+msgid "Last change"
+msgstr "Senaste ändring"
 
 msgid "last session %(days)s day ago"
 msgid_plural "last session %(days)s days ago"
@@ -985,8 +1016,17 @@ msgstr "Pass, set och volym per veckodag för %(period)s"
 msgid "Set"
 msgstr "Set"
 
+msgid "Set progress"
+msgstr "Setutveckling"
+
 msgid "Set time"
 msgstr "Klockslag"
+
+msgid "Set total weight"
+msgstr "Setets totalvikt"
+
+msgid "Set total weight for %(exercise)s from %(period)s"
+msgstr "Setets totalvikt för %(exercise)s från %(period)s"
 
 msgid "Sets"
 msgstr "Set"
@@ -1083,6 +1123,9 @@ msgstr ""
 "JSON-API:et är skrivskyddat och autentiseras med en bearer-token. Endast en "
 "hash och ett 8 tecken långt prefix sparas."
 
+msgid "the first session in this period"
+msgstr "det första passet i perioden"
+
 msgid "the previous %(range)s"
 msgstr "föregående %(range)s"
 
@@ -1163,6 +1206,9 @@ msgstr "Tid"
 
 msgid "To"
 msgstr "Till"
+
+msgid "today"
+msgstr "i dag"
 
 msgid "Tokens"
 msgstr "Token"
@@ -1263,6 +1309,21 @@ msgstr "Pass"
 msgid "Workout or exercise"
 msgstr "Pass eller övning"
 
+msgid "Workouts"
+msgstr "Pass"
+
+msgid "Workouts by year"
+msgstr "Pass per år"
+
+msgid "Workouts in the year"
+msgstr "Pass under året"
+
+msgid "Workouts per week"
+msgstr "Pass per vecka"
+
+msgid "Workouts per week in %(year)s"
+msgstr "Pass per vecka i %(year)s"
+
 msgid "year"
 msgstr "år"
 
@@ -1288,3 +1349,4 @@ msgstr ""
 
 msgid "Your tokens"
 msgstr "Dina token"
+

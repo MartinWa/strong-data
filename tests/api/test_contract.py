@@ -178,6 +178,7 @@ def test_exercise_endpoints(auth):
             "best_est_1rm_kg": 93.33,
             "top_weight_kg": 82.5,
             "max_reps": 5,
+            "best_set_volume_kg": 400.0,
             "volume_kg": 647.5,
         },
         {
@@ -187,6 +188,7 @@ def test_exercise_endpoints(auth):
             "best_est_1rm_kg": 99.17,
             "top_weight_kg": 85.0,
             "max_reps": 5,
+            "best_set_volume_kg": 425.0,
             "volume_kg": 425.0,
         },
     ]
@@ -425,6 +427,125 @@ def test_curve_covers_whole_earlier_years(client):
     assert items[-1]["year"] == 2026
     assert items[-1]["day_of_year"] == 10
     assert items[-1]["cumulative_sessions"] == 1
+
+
+def test_exercise_progress_summary(auth):
+    body = auth.get(BASE + "/exercise-progress").json()
+    rows = {row["exercise"]: row for row in body["items"]}
+    assert body["count"] == len(rows) == 5
+    assert rows["Bench Press (Barbell)"] == {
+        "exercise": "Bench Press (Barbell)",
+        "muscle_group": "Chest",
+        "sessions": 2,
+        "sets": 3,
+        "weighted": True,
+        "first_value": 400.0,
+        "last_value": 425.0,
+        "best_value": 425.0,
+        "best_date": "2026-02-02",
+        "best_est_1rm_kg": 99.17,
+        "best_est_1rm_date": "2026-02-02",
+        "last_change_date": "2026-02-02",
+        "last_change_direction": "up",
+    }
+    assert body["items"][0]["exercise"] == "Bench Press (Barbell)"
+    assert [row["exercise"] for row in body["items"][1:]] == [
+        "Chest Fly",
+        "Overhead Press",
+        "Pull Up",
+        "Seated Row (Cable)",
+    ]
+
+    chest = rows["Chest Fly"]
+    assert chest["weighted"] is False
+    assert chest["best_value"] == 0.0
+    assert chest["best_est_1rm_kg"] is None
+    assert chest["last_change_date"] is None
+
+
+def test_exercise_progress_filters_and_guards(auth):
+    push = auth.get(BASE + "/exercise-progress?program=Push Day").json()
+    assert [row["exercise"] for row in push["items"]] == [
+        "Bench Press (Barbell)",
+        "Chest Fly",
+        "Overhead Press",
+    ]
+
+    ranged = auth.get(BASE + "/exercise-progress?start=2026-01-01&end=2026-01-31").json()
+    rows = {row["exercise"]: row for row in ranged["items"]}
+    assert set(rows) == {"Bench Press (Barbell)", "Chest Fly", "Pull Up", "Seated Row (Cable)"}
+    assert rows["Bench Press (Barbell)"]["sessions"] == 1
+    assert rows["Bench Press (Barbell)"]["sets"] == 2
+    assert rows["Bench Press (Barbell)"]["last_change_date"] is None
+    assert rows["Bench Press (Barbell)"]["best_value"] == 400.0
+
+    assert_error(
+        auth.get(BASE + "/exercise-progress?start=2020-01-01&end=2026-01-01"),
+        422,
+        "validation_error",
+    )
+    assert_error(
+        auth.get(BASE + "/exercise-progress?program=Push%20Day&sort=odd"),
+        422,
+        "validation_error",
+    )
+
+
+def test_progress_reports_the_best_set_of_each_session(auth):
+    body = auth.get(BASE + "/exercises/Bench%20Press%20(Barbell)/progress").json()
+    assert [item["best_set_volume_kg"] for item in body["items"]] == [400.0, 425.0]
+    assert [item["volume_kg"] for item in body["items"]] == [647.5, 425.0]
+
+
+def test_weekly_sessions_buckets_by_iso_week(auth):
+    body = auth.get(
+        BASE + "/yearly/weekly-sessions?year=2026&as_of=2026-03-01&years=2025,2026"
+    ).json()
+    assert body["year"] == 2026
+    assert body["years"] == [2025, 2026]
+    assert body["count"] == 52 + 9
+    assert body["items"][0] == {
+        "year": 2025,
+        "week": 1,
+        "week_start": "2024-12-30",
+        "sessions": 0,
+    }
+    current = [row for row in body["items"] if row["year"] == 2026]
+    assert [(row["week"], row["sessions"]) for row in current if row["sessions"]] == [
+        (2, 2),
+        (6, 1),
+    ]
+    assert current[-1]["week"] == 9
+    assert current[-1]["week_start"] == "2026-02-23"
+    assert sum(row["sessions"] for row in current) == 3
+
+
+def test_weekly_sessions_defaults_and_program_filter(auth):
+    body = auth.get(BASE + "/yearly/weekly-sessions?as_of=2026-03-01").json()
+    assert body["years"] == [2023, 2024, 2025, 2026]
+    assert body["count"] == 52 + 52 + 52 + 9
+
+    push = auth.get(BASE + "/yearly/weekly-sessions?as_of=2026-03-01&program=Push Day").json()
+    pull = auth.get(BASE + "/yearly/weekly-sessions?as_of=2026-03-01&program=Pull Day").json()
+    assert sum(row["sessions"] for row in push["items"]) == 2
+    assert sum(row["sessions"] for row in pull["items"]) == 1
+    whole_year = auth.get(
+        BASE + "/yearly/weekly-sessions?year=2025&as_of=2026-12-31&years=2025"
+    ).json()
+    assert whole_year["count"] == 52
+
+
+def test_weekly_sessions_rejects_unusable_years(auth):
+    assert_error(
+        auth.get(BASE + "/yearly/weekly-sessions?year=2026&years=2027"),
+        422,
+        "validation_error",
+    )
+    assert_error(
+        auth.get(BASE + "/yearly/weekly-sessions?years=2023,2024,2025,2026,2027"),
+        422,
+        "validation_error",
+    )
 
 
 def test_curve_defaults_to_four_years_ending_at_the_compared_year(auth):

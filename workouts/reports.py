@@ -14,6 +14,7 @@ from api.contract import MAX_RANGE_DAYS
 from api.queries import (
     breakdown_data,
     curve_data,
+    exercise_progress_data,
     exercise_record_data,
     iter_buckets,
     muscle_totals,
@@ -22,6 +23,7 @@ from api.queries import (
     progress_data,
     series_data,
     summary_data,
+    weekly_sessions_data,
     yearly_data,
 )
 
@@ -899,13 +901,180 @@ def _best_lifts(user, start, end, program, kind, params):
     return {"kind": kind, "items": items}
 
 
+def _days_ago(value, today):
+    days = (today - value).days
+    if days <= 0:
+        return gettext("today")
+    return ngettext("%(days)s day ago", "%(days)s days ago", days) % {"days": days}
+
+
+def _exercise_progress_card(user, start, end, program, today, params):
+    rows = exercise_progress_data(user, start, end, program)["items"]
+    table = []
+    for row in rows:
+        suffix = " kg" if row["weighted"] else ""
+        best = (
+            format_kg(row["best_value"])
+            if row["weighted"]
+            else ngettext("%(count)s rep", "%(count)s reps", int(row["best_value"]))
+            % {"count": format_int(row["best_value"])}
+        )
+        changed = (
+            date.fromisoformat(row["last_change_date"])
+            if row["last_change_date"] is not None
+            else None
+        )
+        table.append(
+            {
+                "exercise": row["exercise"],
+                "muscle_group": row["muscle_group"],
+                "sessions": format_int(row["sessions"]),
+                "sets": format_int(row["sets"]),
+                "best": best,
+                "best_date": short_date(date.fromisoformat(row["best_date"])),
+                "change": delta(
+                    row["last_value"],
+                    row["first_value"],
+                    absolute=not row["weighted"],
+                    suffix=suffix,
+                    comparison=gettext("the first session in this period"),
+                ),
+                "last_change": (
+                    {
+                        "date": short_date(changed),
+                        "direction": row["last_change_direction"],
+                        "ago": _days_ago(changed, today),
+                    }
+                    if changed
+                    else None
+                ),
+                "best_1rm": (
+                    format_kg(row["best_est_1rm_kg"]) if row["best_est_1rm_kg"] is not None else "—"
+                ),
+                "best_1rm_date": (
+                    short_date(date.fromisoformat(row["best_est_1rm_date"]))
+                    if row["best_est_1rm_date"] is not None
+                    else ""
+                ),
+                "url": filtered_url(
+                    reverse("report_exercise", kwargs={"name": row["exercise"]}), params
+                ),
+            }
+        )
+    return {"rows": table, "has_rows": bool(table), "count": len(table)}
+
+
+def _weekly_card(user, today, program, requested_year):
+    yearly = yearly_data(user, program)
+    years = [item["year"] for item in yearly["items"]]
+    by_year = {item["year"]: item for item in yearly["items"]}
+    if requested_year is not None and requested_year in years:
+        focus = requested_year
+    elif today.year in years:
+        focus = today.year
+    elif years:
+        focus = max(years)
+    else:
+        focus = today.year
+
+    drawn = [year for year in sorted(years, reverse=True) if year <= focus][:3]
+    as_of = today if focus == today.year else date(focus, 12, 31)
+    weeks = (
+        weekly_sessions_data(user, focus, sorted(drawn), as_of, program) if drawn else {"items": []}
+    )
+
+    grouped = {year: [] for year in drawn}
+    for item in weeks["items"]:
+        grouped.setdefault(item["year"], []).append(item)
+
+    points = []
+    chart_items = grouped.get(focus, [])
+    for index, item in enumerate(chart_items):
+        running = focus == today.year and index == len(chart_items) - 1
+        points.append(
+            {
+                "date": date.fromisoformat(item["week_start"]),
+                "value": item["sessions"],
+                "partial": running,
+                "in_progress": running,
+                "note": gettext("in progress") if running else "",
+            }
+        )
+    chart = bar_chart(
+        points,
+        unit="",
+        bucket="week",
+        value_text=lambda point: format_int(point["value"]),
+        aria_label=gettext("Workouts per week in %(year)s") % {"year": focus},
+    )
+
+    totals_rows = []
+    for year in drawn:
+        items = grouped.get(year, [])
+        sessions = by_year[year]["sessions"]
+        totals_rows.append(
+            {
+                "year": year,
+                "sessions": format_int(sessions),
+                "per_week": _rate(sessions / len(items)) if items else "—",
+                "best_week": format_int(max((item["sessions"] for item in items), default=0)),
+            }
+        )
+
+    footer = None
+    if focus == today.year:
+        pace = pace_data(user, focus, today, program)
+        elapsed_days = (today - date(focus, 1, 1)).days + 1
+        can_project = elapsed_days >= 28
+        footer = {
+            "kind": "current",
+            "ytd": format_int(pace["ytd"]["sessions"]),
+            "last_year": format_int(pace["last_year_to_date"]["sessions"]),
+            "can_project": can_project,
+            "projected": format_int(pace["projected"]["sessions"]) if can_project else None,
+            "needed_per_week": (
+                _rate(pace["needed_per_week"]["sessions"]) + str(PER_WEEK) if can_project else None
+            ),
+        }
+    elif focus in by_year:
+        current = by_year[focus]
+        previous = by_year.get(focus - 1)
+        footer = {
+            "kind": "past",
+            "sessions": format_int(current["sessions"]),
+            "delta": (
+                delta(
+                    current["sessions"],
+                    previous["sessions"],
+                    absolute=True,
+                    comparison=gettext("the previous full year (%(year)s)") % {"year": focus - 1},
+                )
+                if previous
+                else None
+            ),
+        }
+
+    return {
+        "years": years,
+        "year_links": [
+            {"year": year, "current": year == focus} for year in sorted(years, reverse=True)
+        ],
+        "focus": focus,
+        "drawn": drawn,
+        "has_data": bool(drawn),
+        "chart": chart,
+        "totals_rows": totals_rows,
+        "footer": footer,
+    }
+
+
 def _month_tick_positions(year):
     return [
         (date(year, month, 1).timetuple().tm_yday, MONTHS[month - 1]) for month in range(1, 13, 3)
     ]
 
 
-def _yearly_card(user, today, program, requested_year):
+def _volume_card(user, today, program, requested_year):
     yearly = yearly_data(user, program)
     years = [item["year"] for item in yearly["items"]]
     by_year = {item["year"]: item for item in yearly["items"]}
@@ -1014,9 +1183,6 @@ def _yearly_card(user, today, program, requested_year):
 
     return {
         "years": years,
-        "year_links": [
-            {"year": year, "current": year == focus} for year in sorted(years, reverse=True)
-        ],
         "focus": focus,
         "drawn": sorted(drawn, reverse=True),
         "has_data": bool(drawn),
@@ -1096,7 +1262,9 @@ def build_report(user, params, today):
         "strength": _best_lifts(user, start, end, program, "strength", parsed),
         "bodyweight": _best_lifts(user, start, end, program, "bodyweight", parsed),
     }
-    context["yearly"] = _yearly_card(user, today, program, parsed["year"])
+    context["set_progress"] = _exercise_progress_card(user, start, end, program, today, parsed)
+    context["weekly"] = _weekly_card(user, today, program, parsed["year"])
+    context["yearly"] = _volume_card(user, today, program, parsed["year"])
     return context
 
 
@@ -1134,10 +1302,24 @@ def build_exercise_report(user, name, params, today):
         aria_label=gettext("%(metric)s for %(exercise)s from %(period)s")
         % {"metric": metric_label, "exercise": name, "period": resolved["label"]},
     )
+    best_set_points = [(index, item["best_set_volume_kg"]) for index, item in enumerate(items)]
+    volume_chart = (
+        line_chart(
+            [{"label": name, "points": best_set_points}],
+            x_max=max(len(items) - 1, 1),
+            x_ticks=x_ticks,
+            y_unit=" kg",
+            aria_label=gettext("Set total weight for %(exercise)s from %(period)s")
+            % {"exercise": name, "period": resolved["label"]},
+        )
+        if any(item["best_set_volume_kg"] > 0 for item in items)
+        else None
+    )
     table_rows = [
         {
             "date": short_date(date.fromisoformat(item["date"])),
             "sets": item["sets"],
+            "best_set": format_kg(item["best_set_volume_kg"]),
             "estimate": format_kg(item["best_est_1rm_kg"])
             if item["best_est_1rm_kg"] is not None
             else "—",
@@ -1181,6 +1363,7 @@ def build_exercise_report(user, name, params, today):
         ],
         "metric_label": metric_label,
         "chart": chart,
+        "volume_chart": volume_chart,
         "has_points": bool(items),
         "table_rows": table_rows,
         "record_rows": record_rows,

@@ -735,6 +735,17 @@ main.container {
   background: var(--surface);
 }
 
+.table-tall {
+  max-height: 30rem;
+  overflow-y: auto;
+}
+
+.table-tall thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;

@@ -80,12 +80,34 @@ class ProgressItem(Schema):
     best_est_1rm_kg: float | None
     top_weight_kg: float | None
     max_reps: int
+    best_set_volume_kg: float
     volume_kg: float
 
 
 class ProgressOut(Envelope):
     count: int
     items: list[ProgressItem]
+
+
+class ExerciseProgressItem(Schema):
+    exercise: str
+    muscle_group: str
+    sessions: int
+    sets: int
+    weighted: bool
+    first_value: float
+    last_value: float
+    best_value: float
+    best_date: str
+    best_est_1rm_kg: float | None
+    best_est_1rm_date: str | None
+    last_change_date: str | None
+    last_change_direction: str | None
+
+
+class ExerciseProgressOut(Envelope):
+    count: int
+    items: list[ExerciseProgressItem]
 
 
 class ExerciseRecordItem(Schema):
@@ -211,6 +233,20 @@ class CurveOut(Envelope):
     years: list[int]
     count: int
     items: list[PaceCurveRow]
+
+
+class WeeklySessionsRow(Schema):
+    year: int
+    week: int
+    week_start: str
+    sessions: int
+
+
+class WeeklySessionsOut(Envelope):
+    year: int
+    years: list[int]
+    count: int
+    items: list[WeeklySessionsRow]
 
 
 class SetItem(Schema):

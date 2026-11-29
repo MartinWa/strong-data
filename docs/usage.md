@@ -173,10 +173,38 @@ is fetched one calendar year at a time, so it works for histories longer than th
 
 ### Blocks
 
+- **Workouts per week** — one bar per ISO week of the focus year, picked with the
+  year chips in the card head. Switching year, range, metric or program keeps the
+  page where it was instead of jumping to the top; without JavaScript the browser
+  reloads to the top as usual. Only the focus year is drawn, and its current week is
+  dimmer while it runs, so the chips do the comparing rather than overlapping lines.
+  Nothing is weighted: a week counts sessions, so a week you skipped is a gap
+  rather than a dip in tonnage that says nothing about the training. Weeks are ISO
+  weeks, so January 1 always falls in week 1 of its own year. For the current year
+  the footer shows year to date, the same point last year, a projection and the
+  workouts needed per week to match last year; the projection is withheld until at
+  least four weeks of the year have elapsed. An earlier focus year is a full year
+  with its own total and change, and no projection. *Workouts by year* compares the
+  focus year with up to two earlier years: total, average per week and best week.
+- **This year vs previous** — cumulative volume for the focus year and up to two
+  earlier years with data, one line per year, with a month-by-month table and the
+  yearly totals. It uses the same focus year as the card above, so the two always
+  describe the same year. For the current year the footer shows year to date, the
+  same point last year, a projection and the volume needed per week to match last
+  year; the projection is withheld until at least four weeks of the year have
+  elapsed. An earlier focus year is a full year with its own total and change, and
+  no projection.
 - **Headline totals** — sessions, volume in tonnes, training time, sets and
   sessions per week for the selected window, each compared with the immediately
   preceding window of the same length. A percentage against a zero previous value
   is shown as `—`; *All time* has no comparison.
+- **Set progress** — one row per exercise with sets in the period: sessions and
+  sets, the heaviest set of the period with its date, the change from the first
+  session to the last, when the set last changed and in which direction, and the
+  best estimated 1RM with its date. A "set" here is the set's total weight,
+  `weight_kg * reps`, so a set of 80 kg × 5 counts as 400 kg and progress shows as
+  that number rising. Bodyweight exercises count reps instead. Rows are ordered by
+  number of sets. Each name opens the exercise report.
 - **Training load** — volume, sessions or hours per week or month. Weekly ranges
   with at least eight buckets add a four-bucket moving average. *Show the numbers*
   repeats the same data as a table.
@@ -191,13 +219,6 @@ is fetched one calendar year at a time, so it works for histories longer than th
   best reps for bodyweight, top six of each. `NEW PR` means the range's best
   strictly beats everything before `start`; a first record says *First recorded*;
   a tie is neither. Each row opens the exercise report.
-- **This year vs previous** — cumulative volume for the focus year and up to two
-  earlier years with data, with a month-by-month table. For the current year the
-  footer shows year to date, the same point last year, a projection and the volume
-  needed per week to match last year; the projection is withheld until at least
-  four weeks of the year have elapsed. An earlier focus year is a full year with
-  its own total and change, and no projection.
-
 ### Definitions
 
 Volume is the stored set volume (`weight_kg * reps`), so a bodyweight set adds no
@@ -211,8 +232,10 @@ Training days are distinct dates, not sessions.
 
 The drill-down at `/reports/exercise/<name>/` follows the same range and program
 chips. It plots the best estimated 1RM per session (or max reps when the exercise
-has no weighted sets), lists the best set at each rep count in the period, and
-repeats the per-session numbers as a table. An exercise with no sets in the range
+has no weighted sets) and, below it, the set total weight of the heaviest set in
+each session, which is the series that shows whether the work per set is going up.
+Bodyweight exercises get the first chart only. The page also lists the best set at
+each rep count in the period, and repeats the per-session numbers as a table. An exercise with no sets in the range
 shows an empty message instead of a 404; an unknown or foreign exercise name is a
 404.
 

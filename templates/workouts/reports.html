@@ -3,6 +3,7 @@
 {% block title %}{% translate "Reports" %} — strong-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'workouts/filters.js' %}" defer></script>
+<script src="{% asset 'workouts/keep-scroll.js' %}" defer></script>
 <script src="{% asset 'workouts/print.js' %}" defer></script>
 {% endblock %}
 {% block content %}
@@ -73,6 +74,184 @@
   </div>
   {% endfor %}
 </div>
+
+<div class="report-grid">
+  <section class="card report-card">
+    <div class="card-head">
+      <h2>{% translate "Workouts per week" %}</h2>
+      {% if weekly.year_links %}
+      <span class="year-links" role="group" aria-label="{% translate 'Focus year' %}">
+        {% for item in weekly.year_links %}
+        <a class="segmented-item{% if item.current %} is-current{% endif %}" href="{% querystring year=item.year %}"{% if item.current %} aria-current="true"{% endif %}>{{ item.year }}</a>
+        {% endfor %}
+      </span>
+      {% endif %}
+    </div>
+    {% if weekly.has_data %}
+    {% if weekly.chart.empty %}<p class="notice">{% translate "No training in this period." %}</p>{% endif %}
+    <div class="chart-wrap">
+      {% include "workouts/partials/report_chart.html" with chart=weekly.chart %}
+    </div>
+    {% if weekly.footer %}
+    {% if weekly.footer.kind == "current" %}
+    <dl class="year-foot">
+      <div><dt>{% translate "Year to date" %}</dt><dd>{{ weekly.footer.ytd }}</dd></div>
+      <div><dt>{% translate "Same point last year" %}</dt><dd>{{ weekly.footer.last_year }}</dd></div>
+      {% if weekly.footer.can_project %}
+      <div><dt>{% translate "Projected year end" %}</dt><dd>{{ weekly.footer.projected }}</dd></div>
+      <div><dt>{% translate "Needed per week" %}</dt><dd>{{ weekly.footer.needed_per_week }}</dd></div>
+      {% else %}
+      <div class="year-foot-note"><dt>{% translate "Projection" %}</dt><dd>{% translate "Not enough of the year has elapsed to project." %}</dd></div>
+      {% endif %}
+    </dl>
+    {% else %}
+    <dl class="year-foot">
+      <div><dt>{% translate "Workouts in the year" %}</dt><dd>{{ weekly.footer.sessions }}</dd></div>
+      {% if weekly.footer.delta %}
+      <div><dt>{% translate "Versus the year before" %}</dt><dd><span class="delta delta-{{ weekly.footer.delta.class }}"><span aria-hidden="true">{{ weekly.footer.delta.text }}</span><span class="visually-hidden">{{ weekly.footer.delta.aria }}</span></span></dd></div>
+      {% endif %}
+    </dl>
+    {% endif %}
+    {% endif %}
+    <details class="data-table" data-print-open>
+      <summary>{% translate "Workouts by year" %}</summary>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="visually-hidden">{% translate "Workouts by year" %}</caption>
+          <thead><tr><th scope="col">{% translate "Year" %}</th><th scope="col" class="num">{% translate "Workouts" %}</th><th scope="col" class="num">{% translate "Per week" %}</th><th scope="col" class="num">{% translate "Best week" %}</th></tr></thead>
+          <tbody>
+            {% for row in weekly.totals_rows %}
+            <tr><td>{{ row.year }}</td><td class="num">{{ row.sessions }}</td><td class="num">{{ row.per_week }}</td><td class="num">{{ row.best_week }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% else %}
+    <p class="muted">{% translate "No completed training years to compare yet." %}</p>
+    {% endif %}
+  </section>
+
+  <section class="card report-card">
+    <div class="card-head">
+      <h2>{% translate "This year vs previous" %}</h2>
+    </div>
+    {% if yearly.has_data %}
+    <div class="chart-wrap">
+      {% include "workouts/partials/report_chart.html" with chart=yearly.chart %}
+    </div>
+    {% if yearly.drawn|length > 1 %}
+    <ul class="chart-legend">
+      {% for year in yearly.drawn %}
+      <li><span class="legend-swatch series-{{ forloop.counter }}"></span>{{ year }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if yearly.footer %}
+    {% if yearly.footer.kind == "current" %}
+    <dl class="year-foot">
+      <div><dt>{% translate "Year to date" %}</dt><dd>{{ yearly.footer.ytd }}</dd></div>
+      <div><dt>{% translate "Same point last year" %}</dt><dd>{{ yearly.footer.last_year }}</dd></div>
+      {% if yearly.footer.can_project %}
+      <div><dt>{% translate "Projected year end" %}</dt><dd>{{ yearly.footer.projected }}</dd></div>
+      <div><dt>{% translate "Needed per week" %}</dt><dd>{{ yearly.footer.needed_per_week }}</dd></div>
+      {% else %}
+      <div class="year-foot-note"><dt>{% translate "Projection" %}</dt><dd>{% translate "Not enough of the year has elapsed to project." %}</dd></div>
+      {% endif %}
+    </dl>
+    {% else %}
+    <dl class="year-foot">
+      <div><dt>{% translate "Full year volume" %}</dt><dd>{{ yearly.footer.volume }}</dd></div>
+      <div><dt>{% translate "Sessions" %}</dt><dd>{{ yearly.footer.sessions }}</dd></div>
+      {% if yearly.footer.delta %}
+      <div><dt>{% translate "Versus the year before" %}</dt><dd><span class="delta delta-{{ yearly.footer.delta.class }}"><span aria-hidden="true">{{ yearly.footer.delta.text }}</span><span class="visually-hidden">{{ yearly.footer.delta.aria }}</span></span></dd></div>
+      {% endif %}
+    </dl>
+    {% endif %}
+    {% endif %}
+    <details class="data-table" data-print-open>
+      <summary>{% translate "Yearly totals" %}</summary>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="visually-hidden">{% translate "Yearly totals" %}</caption>
+          <thead><tr><th scope="col">{% translate "Year" %}</th><th scope="col" class="num">{% translate "Sessions" %}</th><th scope="col" class="num">{% translate "Sets" %}</th><th scope="col" class="num">{% translate "Volume" %}</th><th scope="col" class="num">{% translate "Hours" %}</th></tr></thead>
+          <tbody>
+            {% for row in yearly.totals_rows %}
+            <tr><td>{{ row.year }}</td><td class="num">{{ row.sessions }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.volume }}</td><td class="num">{{ row.hours }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% if yearly.month_rows %}
+    <details class="data-table" data-print-open>
+      <summary>{% translate "Cumulative volume by month" %}</summary>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="visually-hidden">{% translate "Cumulative volume at each month end" %}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{% translate "Month" %}</th>
+              {% for year in yearly.month_years %}<th scope="col" class="num">{{ year }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in yearly.month_rows %}
+            <tr>
+              <td>{{ row.month }}</td>
+              {% for cell in row.cells %}<td class="num">{{ cell.value }}</td>{% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+    {% else %}
+    <p class="muted">{% translate "No completed training years to compare yet." %}</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card report-card">
+  <div class="card-head">
+    <h2>{% translate "Set progress" %}</h2>
+    <span class="muted small">{% translate "Best set (weight × reps) per exercise" %}</span>
+  </div>
+  {% if set_progress.has_rows %}
+  <div class="table-wrap table-tall">
+    <table class="table">
+      <caption class="visually-hidden">{% blocktranslate trimmed with period=period_label %}Best set per exercise in {{ period }}{% endblocktranslate %}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Exercise" %}</th>
+          <th scope="col" class="num">{% translate "Sessions" %}</th>
+          <th scope="col" class="num">{% translate "Sets" %}</th>
+          <th scope="col" class="num">{% translate "Best set" %}</th>
+          <th scope="col">{% translate "Change" %}</th>
+          <th scope="col">{% translate "Last change" %}</th>
+          <th scope="col" class="num">{% translate "Best 1RM" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in set_progress.rows %}
+        <tr>
+          <th scope="row"><a href="{{ row.url }}">{{ row.exercise }}</a> <span class="muted small">{{ row.muscle_group }}</span></th>
+          <td class="num">{{ row.sessions }}</td>
+          <td class="num">{{ row.sets }}</td>
+          <td class="num">{{ row.best }} <span class="muted small">{{ row.best_date }}</span></td>
+          <td>{% if row.change %}<span class="delta delta-{{ row.change.class }}"><span aria-hidden="true">{{ row.change.text }}</span><span class="visually-hidden">{{ row.change.aria }}</span></span>{% else %}—{% endif %}</td>
+          <td>{% if row.last_change %}<span aria-hidden="true">{% if row.last_change.direction == "up" %}↑{% else %}↓{% endif %}</span> {{ row.last_change.date }} <span class="muted small">{{ row.last_change.ago }}</span>{% else %}—{% endif %}</td>
+          <td class="num">{{ row.best_1rm }}{% if row.best_1rm_date %} <span class="muted small">{{ row.best_1rm_date }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{% translate "No sets in this period." %}</p>
+  {% endif %}
+</section>
 
 <section class="card report-card">
   <div class="card-head">
@@ -235,93 +414,6 @@
     </ul>
     {% else %}
     <p class="muted small">{% translate "No bodyweight sets in this period." %}</p>
-    {% endif %}
-  </section>
-
-  <section class="card report-card">
-    <div class="card-head">
-      <h2>{% translate "This year vs previous" %}</h2>
-      {% if yearly.year_links %}
-      <span class="year-links" role="group" aria-label="{% translate 'Focus year' %}">
-        {% for item in yearly.year_links %}
-        <a class="segmented-item{% if item.current %} is-current{% endif %}" href="{% querystring year=item.year %}"{% if item.current %} aria-current="true"{% endif %}>{{ item.year }}</a>
-        {% endfor %}
-      </span>
-      {% endif %}
-    </div>
-    {% if yearly.has_data %}
-    <div class="chart-wrap">
-      {% include "workouts/partials/report_chart.html" with chart=yearly.chart %}
-    </div>
-    {% if yearly.drawn|length > 1 %}
-    <ul class="chart-legend">
-      {% for year in yearly.drawn %}
-      <li><span class="legend-swatch series-{{ forloop.counter }}"></span>{{ year }}</li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-    {% if yearly.footer %}
-    {% if yearly.footer.kind == "current" %}
-    <dl class="year-foot">
-      <div><dt>{% translate "Year to date" %}</dt><dd>{{ yearly.footer.ytd }}</dd></div>
-      <div><dt>{% translate "Same point last year" %}</dt><dd>{{ yearly.footer.last_year }}</dd></div>
-      {% if yearly.footer.can_project %}
-      <div><dt>{% translate "Projected year end" %}</dt><dd>{{ yearly.footer.projected }}</dd></div>
-      <div><dt>{% translate "Needed per week" %}</dt><dd>{{ yearly.footer.needed_per_week }}</dd></div>
-      {% else %}
-      <div class="year-foot-note"><dt>{% translate "Projection" %}</dt><dd>{% translate "Not enough of the year has elapsed to project." %}</dd></div>
-      {% endif %}
-    </dl>
-    {% else %}
-    <dl class="year-foot">
-      <div><dt>{% translate "Full year volume" %}</dt><dd>{{ yearly.footer.volume }}</dd></div>
-      <div><dt>{% translate "Sessions" %}</dt><dd>{{ yearly.footer.sessions }}</dd></div>
-      {% if yearly.footer.delta %}
-      <div><dt>{% translate "Versus the year before" %}</dt><dd><span class="delta delta-{{ yearly.footer.delta.class }}"><span aria-hidden="true">{{ yearly.footer.delta.text }}</span><span class="visually-hidden">{{ yearly.footer.delta.aria }}</span></span></dd></div>
-      {% endif %}
-    </dl>
-    {% endif %}
-    {% endif %}
-    <details class="data-table" data-print-open>
-      <summary>{% translate "Yearly totals" %}</summary>
-      <div class="table-wrap">
-        <table class="table">
-          <caption class="visually-hidden">{% translate "Yearly totals" %}</caption>
-          <thead><tr><th scope="col">{% translate "Year" %}</th><th scope="col" class="num">{% translate "Sessions" %}</th><th scope="col" class="num">{% translate "Sets" %}</th><th scope="col" class="num">{% translate "Volume" %}</th><th scope="col" class="num">{% translate "Hours" %}</th></tr></thead>
-          <tbody>
-            {% for row in yearly.totals_rows %}
-            <tr><td>{{ row.year }}</td><td class="num">{{ row.sessions }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.volume }}</td><td class="num">{{ row.hours }}</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </details>
-    {% if yearly.month_rows %}
-    <details class="data-table" data-print-open>
-      <summary>{% translate "Cumulative volume by month" %}</summary>
-      <div class="table-wrap">
-        <table class="table">
-          <caption class="visually-hidden">{% translate "Cumulative volume at each month end" %}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{% translate "Month" %}</th>
-              {% for year in yearly.month_years %}<th scope="col" class="num">{{ year }}</th>{% endfor %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in yearly.month_rows %}
-            <tr>
-              <td>{{ row.month }}</td>
-              {% for cell in row.cells %}<td class="num">{{ cell.value }}</td>{% endfor %}
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </details>
-    {% endif %}
-    {% else %}
-    <p class="muted">{% translate "No completed training years to compare yet." %}</p>
     {% endif %}
   </section>
 </div>
