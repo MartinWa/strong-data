@@ -406,11 +406,19 @@ pre code {
 
 .language-form {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   margin-top: 0.55rem;
   padding-top: 0.55rem;
   border-top: 1px solid var(--border);
+}
+
+.language-reload {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .language-label {

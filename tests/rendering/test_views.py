@@ -165,14 +165,36 @@ def test_the_language_selector_submits_without_a_visible_change_button():
     )
     script = Path(finders.find("workouts/language.js")).read_text(encoding="utf-8")
 
-    assert '<select id="language-select" name="language" data-language-select>' in source
+    assert (
+        '<select id="language-select" name="language" data-language-select '
+        'aria-describedby="language-reload">' in source
+    )
+    assert (
+        '<p class="language-reload" id="language-reload" data-language-note hidden>'
+        '{% translate "Choosing a language reloads the page." %}</p>' in source
+    )
     assert (
         '<button class="btn btn-ghost btn-sm" type="submit">{% translate "Change" %}</button>'
         in source
     )
     assert "workouts/language.js" in source
     assert "submit.hidden = true" in script
-    assert "select.form.requestSubmit();" in script
+    assert "note.hidden = false" in script
+    assert "form.requestSubmit();" in script
+
+
+def test_the_language_selector_leaves_the_control_manual_without_request_submit():
+    script = Path(finders.find("workouts/language.js")).read_text(encoding="utf-8")
+
+    assert 'if (typeof form.requestSubmit !== "function") return;' in script
+
+
+def test_the_language_reload_warning_sits_under_the_selector():
+    css = Path(finders.find("workouts/app.css")).read_text(encoding="utf-8")
+
+    assert "flex-basis: 100%;" in block_body(css, ".language-reload {")
+    assert "color: var(--muted);" in block_body(css, ".language-reload {")
+    assert "flex-wrap: wrap;" in block_body(css, ".language-form {")
 
 
 def test_the_log_out_button_right_aligns_its_label():

@@ -258,6 +258,9 @@ msgstr ""
 msgid "Choose a muscle group."
 msgstr "Välj en muskelgrupp."
 
+msgid "Choosing a language reloads the page."
+msgstr "Att välja ett språk laddar om sidan."
+
 msgid "Clear"
 msgstr "Rensa"
 
