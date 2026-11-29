@@ -151,6 +151,9 @@ msgid_plural "%(workout)s on %(date)s: %(n)s sets"
 msgstr[0] "%(workout)s den %(date)s: %(n)s set"
 msgstr[1] "%(workout)s den %(date)s: %(n)s set"
 
+msgid "/wk"
+msgstr "/v"
+
 msgid "1 year"
 msgstr "1 år"
 
@@ -405,6 +408,9 @@ msgstr "Raderade %(sessions)s och %(sets)s."
 msgid "Deleted %(stamp)s"
 msgstr "Raderat %(stamp)s"
 
+msgid "distance out of range; stored as null"
+msgstr "distansen utanför tillåtet intervall; sparas som tomt"
+
 msgid "down %(percent)s percent"
 msgstr "ned %(percent)s procent"
 
@@ -425,6 +431,9 @@ msgstr "Uppsk. 1RM (kg)"
 
 msgid "Estimated 1RM"
 msgstr "Uppskattat 1RM"
+
+msgid "estimated 1RM out of range; stored as null"
+msgstr "beräknat 1RM utanför tillåtet intervall; sparas som tomt"
 
 msgid "Exercise"
 msgstr "Övning"
@@ -519,8 +528,35 @@ msgstr "Importerar…"
 msgid "in progress"
 msgstr "pågår"
 
+msgid "incomplete row; row skipped"
+msgstr "ofullständig rad; raden hoppas över"
+
 msgid "Invalid CSV: %(detail)s"
 msgstr "Ogiltig CSV: %(detail)s"
+
+msgid "invalid date; row skipped"
+msgstr "ogiltigt datum; raden hoppas över"
+
+msgid "invalid distance; stored as null"
+msgstr "ogiltig distans; sparas som tomt"
+
+msgid "invalid duration; stored as null"
+msgstr "ogiltig varaktighet; sparas som tomt"
+
+msgid "invalid reps; row skipped"
+msgstr "ogiltiga reps; raden hoppas över"
+
+msgid "invalid RPE; stored as null"
+msgstr "ogiltig RPE; sparas som tomt"
+
+msgid "invalid seconds; stored as null"
+msgstr "ogiltiga sekunder; sparas som tomt"
+
+msgid "invalid set order; row skipped"
+msgstr "ogiltig setordning; raden hoppas över"
+
+msgid "invalid weight; stored as null"
+msgstr "ogiltig vikt; sparas som tomt"
 
 msgid "Jan"
 msgstr "jan"
@@ -572,6 +608,9 @@ msgstr "maj"
 msgid "Missing required CSV headers: %(detail)s"
 msgstr "Obligatoriska CSV-rubriker saknas: %(detail)s"
 
+msgid "missing workout and exercise; row skipped"
+msgstr "pass och övning saknas; raden hoppas över"
+
 msgid "Mon"
 msgstr "mån"
 
@@ -606,8 +645,20 @@ msgstr "Muskelgrupper"
 msgid "Name"
 msgstr "Namn"
 
+msgid "name too long; row skipped"
+msgstr "namnet är för långt; raden hoppas över"
+
 msgid "Needed per week"
 msgstr "Behövs per vecka"
+
+msgid "negative distance; stored as null"
+msgstr "negativ distans; sparas som tomt"
+
+msgid "negative seconds; stored as null"
+msgstr "negativa sekunder; sparas som tomt"
+
+msgid "negative weight; row skipped"
+msgstr "negativ vikt; raden hoppas över"
 
 msgid "New group"
 msgstr "Ny grupp"
@@ -882,6 +933,9 @@ msgstr "Sparade %(count)s muskelgrupper."
 msgid "Search"
 msgstr "Sök"
 
+msgid "seconds out of range; stored as null"
+msgstr "sekunderna utanför tillåtet intervall; sparas som tomt"
+
 msgid "Secret for %(name)s — shown only once"
 msgstr "Hemlighet för %(name)s — visas bara en gång"
 
@@ -893,6 +947,13 @@ msgstr "sep"
 
 msgid "Server error"
 msgstr "Serverfel"
+
+msgid "session duration differs from an earlier row; using the longest"
+msgstr ""
+"passets varaktighet skiljer sig från en tidigare rad; den längsta används"
+
+msgid "session volume out of range; row skipped"
+msgstr "passets volym utanför tillåtet intervall; raden hoppas över"
 
 msgid "Sessions"
 msgstr "Pass"
@@ -1169,6 +1230,9 @@ msgstr "Volym"
 msgid "Volume (kg)"
 msgstr "Volym (kg)"
 
+msgid "volume out of range; row skipped"
+msgstr "volymen utanför tillåtet intervall; raden hoppas över"
+
 msgid "Warnings"
 msgstr "Varningar"
 
@@ -1186,6 +1250,9 @@ msgstr "Siffror per veckodag"
 
 msgid "Weight (kg)"
 msgstr "Vikt (kg)"
+
+msgid "weight out of range; stored as null"
+msgstr "vikten utanför tillåtet intervall; sparas som tomt"
 
 msgid "Workout"
 msgstr "Pass"

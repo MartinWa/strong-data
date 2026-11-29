@@ -125,6 +125,45 @@ def _import_message(result):
     }
 
 
+WARNING_CAUSES = {
+    "distance out of range; stored as null": gettext_lazy("distance out of range; stored as null"),
+    "estimated 1RM out of range; stored as null": gettext_lazy(
+        "estimated 1RM out of range; stored as null"
+    ),
+    "incomplete row; row skipped": gettext_lazy("incomplete row; row skipped"),
+    "invalid RPE; stored as null": gettext_lazy("invalid RPE; stored as null"),
+    "invalid date; row skipped": gettext_lazy("invalid date; row skipped"),
+    "invalid distance; stored as null": gettext_lazy("invalid distance; stored as null"),
+    "invalid duration; stored as null": gettext_lazy("invalid duration; stored as null"),
+    "invalid reps; row skipped": gettext_lazy("invalid reps; row skipped"),
+    "invalid seconds; stored as null": gettext_lazy("invalid seconds; stored as null"),
+    "invalid set order; row skipped": gettext_lazy("invalid set order; row skipped"),
+    "invalid weight; stored as null": gettext_lazy("invalid weight; stored as null"),
+    "missing workout and exercise; row skipped": gettext_lazy(
+        "missing workout and exercise; row skipped"
+    ),
+    "name too long; row skipped": gettext_lazy("name too long; row skipped"),
+    "negative distance; stored as null": gettext_lazy("negative distance; stored as null"),
+    "negative seconds; stored as null": gettext_lazy("negative seconds; stored as null"),
+    "negative weight; row skipped": gettext_lazy("negative weight; row skipped"),
+    "seconds out of range; stored as null": gettext_lazy("seconds out of range; stored as null"),
+    "session duration differs from an earlier row; using the longest": gettext_lazy(
+        "session duration differs from an earlier row; using the longest"
+    ),
+    "session volume out of range; row skipped": gettext_lazy(
+        "session volume out of range; row skipped"
+    ),
+    "volume out of range; row skipped": gettext_lazy("volume out of range; row skipped"),
+    "weight out of range; stored as null": gettext_lazy("weight out of range; stored as null"),
+}
+
+
+def translated_warnings(groups):
+    for group in groups:
+        group["message"] = str(WARNING_CAUSES.get(group["message"], group["message"]))
+    return groups
+
+
 def _discard_pending(request, import_id):
     pending.discard(import_id)
     request.session.pop(PENDING_IMPORT_KEY, None)
@@ -275,6 +314,7 @@ def preview(request):
     if raw is None:
         return _expired(request, import_id)
     comparison = compare_import(request.user, parse_workouts(raw))
+    translated_warnings(summary["warning_groups"])
     return render(
         request,
         "workouts/preview.html",

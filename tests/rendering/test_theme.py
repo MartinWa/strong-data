@@ -135,3 +135,23 @@ def test_each_theme_has_its_own_icon_and_only_one_is_shown():
     assert ".theme-icon-moon {\n  display: none;\n}" in css
     assert ':root[data-theme="dark"] .theme-icon-sun {\n  display: none;\n}' in css
     assert ':root[data-theme="dark"] .theme-icon-moon {\n  display: block;\n}' in css
+
+
+def test_the_account_panel_degrades_to_links_in_flow_without_the_popover_api():
+    css = read_static("workouts/app.css")
+
+    assert ".account-toggle {\n  display: none;\n}" in css
+    assert "@supports selector(:popover-open)" in css
+    assert css.index("@supports selector(:popover-open)") < css.index(
+        ".account-menu .logout {\n    margin: 0.5rem 0 0;\n  }"
+    )
+    assert ".account-toggle[data-disclosure] {\n  display: inline-flex;\n}" in css
+
+
+def test_the_account_panel_wires_its_own_disclosure_when_popover_is_missing():
+    script = read_static("workouts/account.js")
+
+    assert 'typeof panel.showPopover === "function"' in script
+    assert 'toggle.setAttribute("data-disclosure", "")' in script
+    assert 'toggle.setAttribute("aria-expanded", open ? "true" : "false")' in script
+    assert 'event.key !== "Escape"' in script

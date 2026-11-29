@@ -296,36 +296,24 @@ pre code {
 }
 
 .account-toggle {
-  anchor-name: --account-button;
+  display: none;
+}
+
+.account-toggle[data-disclosure] {
+  display: inline-flex;
 }
 
 .account-menu {
-  position: fixed;
-  inset: 4.25rem 1.25rem auto auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
   margin: 0;
-  inline-size: min(18rem, calc(100dvw - 2.5rem));
-  max-block-size: calc(100dvh - 6rem);
-  overflow: auto;
-  padding: 0.7rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-@supports (anchor-name: --account-button) {
-  .account-menu {
-    position-anchor: --account-button;
-    inset: auto;
-    top: anchor(bottom);
-    right: anchor(right);
-    margin-block-start: 0.5rem;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-  }
+  padding: 0;
 }
 
 .account-name {
-  margin: 0 0 0.45rem;
+  margin: 0;
   padding: 0 0.35rem;
   font-size: 0.78rem;
   font-weight: 600;
@@ -337,11 +325,56 @@ pre code {
 
 .account-links {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 0.1rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@supports selector(:popover-open) {
+  .account-toggle {
+    display: inline-flex;
+    anchor-name: --account-button;
+  }
+
+  .account-menu {
+    position: fixed;
+    inset: 4.25rem 1.25rem auto auto;
+    margin: 0;
+    inline-size: min(18rem, calc(100dvw - 2.5rem));
+    max-block-size: calc(100dvh - 6rem);
+    overflow: auto;
+    padding: 0.7rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .account-name {
+    margin: 0 0 0.45rem;
+  }
+
+  .account-links {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .account-menu .logout {
+    margin: 0.5rem 0 0;
+  }
+}
+
+@supports (anchor-name: --account-button) and selector(:popover-open) {
+  .account-menu {
+    position-anchor: --account-button;
+    inset: auto;
+    top: anchor(bottom);
+    right: anchor(right);
+    margin-block-start: 0.5rem;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
 }
 
 .account-link {
@@ -389,7 +422,7 @@ pre code {
 }
 
 .account-menu .logout {
-  margin: 0.5rem 0 0;
+  margin: 0;
 }
 
 .account-menu .logout .btn {

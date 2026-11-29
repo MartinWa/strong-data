@@ -170,7 +170,7 @@ LANGUAGES = [
     ("en", "English"),
     ("sv", "Svenska"),
 ]
-LOCALE_PATHS = [BASE_DIR / "locale"]
+LOCALE_PATHS = [Path(os.environ.get("STRONG_LOCALE_DIR") or BASE_DIR / "locale")]
 LANGUAGE_COOKIE_HTTPONLY = True
 LANGUAGE_COOKIE_SAMESITE = "Lax"
 LANGUAGE_COOKIE_SECURE = not DEBUG

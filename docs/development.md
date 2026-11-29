@@ -70,15 +70,17 @@ and no `compilemessages`: the catalogue is maintained by hand in
 which uses `polib`. Only the `.po` is in Git and `*.mo` is ignored.
 
 ```sh
-uv run python tools/compile_translations.py          # writes the .mo beside the .po
-uv run python tools/compile_translations.py --check  # reports and writes nothing
+uv run python tools/compile_translations.py                    # writes the .mo beside the .po
+uv run python tools/compile_translations.py --check            # reports and writes nothing
+uv run python tools/compile_translations.py --output DIR       # writes under DIR instead
 ```
 
 Run the compiler after `uv sync` and after every catalogue edit, then restart a
 running server so it reloads the new `.mo`. `--check` writes nothing and fails on
 a fuzzy, untranslated or placeholder-mismatched entry, on a plural entry missing
 one of the forms the catalogue's own `Plural-Forms` header requires, and on a
-translation that swaps a `%(name)s` placeholder for a `{name}` field; CI runs it,
+translation that swaps a `%(name)s` placeholder for a `{name}` field or changes
+the conversion character (`%(name)d` for `%(name)s`); CI runs it,
 and the build compiles the catalogue with the same refusal.
 `tests/test_translations.py` extracts every marked message from the Python and the
 templates and fails when one has no Swedish translation, when the catalogue
@@ -117,9 +119,10 @@ docker compose -f compose.development.yaml up --build
 ```
 
 Rebuild after a dependency change so the seeded virtualenv is refreshed from the
-image. It also compiles the translation catalogue at startup, after the bind mount
-has put your working copy at `/app`, so an edited `.po` needs a restart and no
-rebuild.
+image. It also compiles the translation catalogue at startup: the `.po` files come
+from the bind mount at `/app/locale` and the `.mo` files are written to
+`/state/locale`, which `STRONG_LOCALE_DIR` points Django at, so an edited `.po`
+needs a restart and no rebuild, and the checkout itself is never written to.
 
 ## Reports benchmark
 

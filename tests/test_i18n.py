@@ -36,6 +36,11 @@ def html_language(response) -> str:
     return HTML_LANG.search(response.content.decode()).group(1)
 
 
+@pytest.fixture(autouse=True)
+def pending_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("STRONG_PENDING_DIR", str(tmp_path / "pending"))
+
+
 @pytest.fixture
 def reader(db):
     user = get_user_model().objects.create_user(username="swedish-reader", password="synthetic-x")
@@ -287,7 +292,43 @@ def test_the_swedish_upload_page_translates_the_form_and_the_parser_error(client
     assert "Obligatoriska CSV-rubriker saknas:" in refused
 
 
+WARNING_CSV = (
+    "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE\n"
+    "2026-10-02 18:00:00,Synth Push,55m,Bench Press (Barbell),1,80,5,0,0,8.0\n"
+    "2026-10-02 18:09:00,Synth Push,55m,Chest Fly,1,heavy,10,0,0,7.0\n"
+)
+
+
 @pytest.mark.django_db
+def test_a_staged_preview_translates_its_warning_causes_when_the_language_changes(client, reader):
+    signed_in(client, reader)
+    upload = client.post(
+        reverse("upload"),
+        {
+            "csv_file": SimpleUploadedFile(
+                "export.csv", WARNING_CSV.encode(), content_type="text/csv"
+            )
+        },
+    )
+    assert upload.status_code == 302
+    assert upload["Location"] == reverse("preview")
+
+    swedish = with_language(client, SWEDISH).get(reverse("preview")).content.decode()
+    assert "ogiltig vikt; sparas som tomt" in swedish
+    assert "invalid weight; stored as null" not in swedish
+
+    english = with_language(client, ENGLISH).get(reverse("preview")).content.decode()
+    assert "invalid weight; stored as null" in english
+    assert "ogiltig vikt" not in english
+
+
+def test_the_error_pages_carry_the_document_language():
+    with translation.override(SWEDISH):
+        body = server_error(RequestFactory().get("/boom/")).content.decode()
+
+    assert '<html lang="sv">' in body
+
+
 def test_the_selector_carries_the_whole_return_url(client, reader):
     target = "/sessions/?q=push&page=2&from=2026-01-01&to=2026-02-01"
 

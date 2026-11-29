@@ -14,7 +14,7 @@ import polib
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIR = ROOT / "locale"
-PLACEHOLDER = re.compile(r"%\((\w+)\)[sd]|%[sd]|\{(\w+)\}")
+PLACEHOLDER = re.compile(r"%\((\w+)\)([sd])|%([sd])|\{(\w+)\}")
 PLURAL_COUNT = re.compile(r"nplurals\s*=\s*(\d+)")
 DEFAULT_PLURALS = 2
 
@@ -31,16 +31,17 @@ def _plural_forms(catalogue: polib.POFile) -> int:
     return count if count > 0 else DEFAULT_PLURALS
 
 
-def _placeholders(text: str) -> tuple[frozenset[tuple[str, str]], int]:
+def _placeholders(text: str) -> tuple[frozenset[tuple[str, str, str]], int]:
     named = set()
     positional = 0
     for match in PLACEHOLDER.finditer(text):
         if match.group(1):
-            named.add(("%", match.group(1)))
-        elif match.group(2):
-            named.add(("{", match.group(2)))
-        else:
+            named.add(("%", match.group(1), match.group(2)))
+        elif match.group(3):
+            named.add(("%", "", match.group(3)))
             positional += 1
+        else:
+            named.add(("{", match.group(4), ""))
     return frozenset(named), positional
 
 
@@ -114,6 +115,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="report incomplete entries and write nothing",
     )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="write each .mo under DIR instead of beside the .po it came from",
+    )
     arguments = parser.parse_args(argv)
     if arguments.check:
         sources = catalogue_paths()
@@ -128,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Translation catalogue is complete.")
         return 0
     try:
-        written = compile_catalogs()
+        written = compile_catalogs(output=arguments.output)
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1

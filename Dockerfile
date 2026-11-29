@@ -43,6 +43,7 @@ ENV PATH=/state/venv/bin:$PATH \
     STRONG_DEBUG=true \
     STRONG_DB_PATH=/state/development/strong.sqlite3 \
     STRONG_STATIC_ROOT=/state/staticfiles \
+    STRONG_LOCALE_DIR=/state/locale \
     TMPDIR=/state/tmp \
     RUFF_CACHE_DIR=/state/ruff-cache \
     PYTEST_ADDOPTS="-o cache_dir=/state/pytest-cache" \
@@ -51,7 +52,7 @@ COPY tools/dev_entrypoint.py /usr/local/bin/strong-data-dev.py
 COPY . /app
 USER 1000:1000
 ENTRYPOINT ["/usr/local/bin/python", "/usr/local/bin/strong-data-dev.py"]
-CMD ["sh", "-c", "python tools/compile_translations.py && python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000"]
+CMD ["sh", "-c", "python tools/compile_translations.py --output /state/locale && python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000"]
 
 # A plain build produces the production image.
 FROM runtime-base AS production

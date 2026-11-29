@@ -32,11 +32,12 @@ docker compose -f compose.yaml -f compose.local-build.yaml up -d
 `STRONG_IMAGE` says, so it cannot quietly deploy a published image or overwrite a
 release tag with local source.
 
-The image compiles the Swedish catalogue during its build and carries only the
-compiled `django.mo`, so a released image serves both languages without a
-build step on your host. Nothing is mounted over it, and the server never writes
-the catalogue at runtime, so the read-only root stays read-only. A working copy
-compiles its own; see [language and the Swedish catalogue](development.md#language-and-the-swedish-catalogue).
+The image carries both the maintained `locale/sv/LC_MESSAGES/django.po` and the
+`django.mo` compiled from it during the build, so a released image serves both
+languages without a build step on your host. Nothing is mounted over it, and the
+server never writes the catalogue at runtime, so the read-only root stays
+read-only. A working copy compiles its own; see
+[language and the Swedish catalogue](development.md#language-and-the-swedish-catalogue).
 
 ## Configuration
 
@@ -58,6 +59,7 @@ refuses to start when `STRONG_SECRET_KEY` is missing or still the placeholder fr
 | `STRONG_TRUSTED_PROXY` | none, required | Address allowed to set forwarding headers. Use `*` when the container is reachable only from a trusted Docker network or a loopback port, or the proxy's IP address on that network to narrow it. Without it `X-Forwarded-Proto` is ignored and HTTPS form submissions fail the CSRF origin check. With a specific address (not `*`, not empty) the app also honors the proxy's `X-Forwarded-Proto` itself (`SECURE_PROXY_SSL_HEADER`); with `*` it does not, and the server prints a warning at startup when `STRONG_HOST_PORT` also publishes the port on the host, because then any client that can reach the port can spoof forwarding headers. |
 | `STRONG_IMAGE` | `ghcr.io/martinwa/strong-data:latest` | Image tag or digest to deploy. |
 | `STRONG_TIME_ZONE` | `UTC` | IANA zone name, e.g. `Europe/Stockholm`. New sessions use this zone to interpret Strong's wall-clock timestamps. Existing sessions keep their import zone for later merges. The current zone controls local time rendering. |
+| `STRONG_LOCALE_DIR` | empty, which means `locale/` in the working copy | Where Django reads compiled catalogues from. The production image leaves it unset and compiles into `/app/locale`; the development image points it at `/state/locale` so a read-only checkout is never written to. |
 | `PUID` / `PGID` | `1000` / `1000` | UID and GID the process runs as and that must own the `data` directory. |
 | `STRONG_DEBUG` | `false` | Never enable on a public instance, and not passed by the production Compose file at all. With `false` the session, CSRF and language cookies are `Secure`, so the app must be served over HTTPS. |
 | `STRONG_CSRF_TRUSTED_ORIGINS` | empty | Comma-separated `https://` origins, only needed if the proxy rewrites the `Host` header. |

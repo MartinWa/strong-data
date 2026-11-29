@@ -1,6 +1,7 @@
 import calendar
 import math
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.db.models import Max, Min
@@ -307,8 +308,9 @@ def _round_coord(value):
 
 
 def _tick_label(value, unit):
-    rounded = round(value, 2)
-    text = number_format(int(rounded)) if rounded == int(rounded) else number_format(rounded)
+    number = Decimal(f"{value:g}")
+    places = max(0, -number.as_tuple().exponent)
+    text = number_format(number, decimal_pos=places)
     return f"{text}{unit}" if unit else text
 
 
@@ -503,18 +505,18 @@ def delta(current, previous, *, absolute=False, suffix="", comparison=""):
     if absolute:
         change = current - previous
         if change > 0:
-            text = f"+{change:.1f}{suffix}"
+            text = f"+{_rate(change)}{suffix}"
             direction = "up"
         elif change < 0:
-            text = f"−{abs(change):.1f}{suffix}"
+            text = f"−{_rate(abs(change))}{suffix}"
             direction = "down"
         else:
             text = "—"
             direction = "flat"
         spoken = (
-            gettext("up %(value)s") % {"value": f"{abs(change):.1f}{suffix}"}
+            gettext("up %(value)s") % {"value": f"{_rate(abs(change))}{suffix}"}
             if change > 0
-            else gettext("down %(value)s") % {"value": f"{abs(change):.1f}{suffix}"}
+            else gettext("down %(value)s") % {"value": f"{_rate(abs(change))}{suffix}"}
             if change < 0
             else gettext("unchanged")
         )
@@ -566,6 +568,13 @@ def format_kg(kg):
 
 def format_int(value):
     return number_format(int(value))
+
+
+def _rate(value):
+    return number_format(round(float(value), 1), decimal_pos=1)
+
+
+PER_WEEK = gettext_lazy("/wk")
 
 
 def _last_session_text(last, today):
@@ -626,12 +635,12 @@ def _kpi_cards(summary, previous, comparison):
         {
             "key": "per-week",
             "label": gettext("Per week"),
-            "value": f"{summary['sessions_per_week']:.1f}",
+            "value": _rate(summary["sessions_per_week"]),
             "delta": delta(
                 summary["sessions_per_week"],
                 previous["sessions_per_week"] if previous else None,
                 absolute=True,
-                suffix="/wk",
+                suffix=str(PER_WEEK),
                 comparison=comparison,
             ),
         },
@@ -980,7 +989,9 @@ def _yearly_card(user, today, program, requested_year):
             "can_project": can_project,
             "projected": format_tonnes(pace["projected"]["volume_kg"]) if can_project else None,
             "needed_per_week": (
-                format_tonnes(pace["needed_per_week"]["volume_kg"]) + "/wk" if can_project else None
+                format_tonnes(pace["needed_per_week"]["volume_kg"]) + str(PER_WEEK)
+                if can_project
+                else None
             ),
         }
     elif focus in by_year:

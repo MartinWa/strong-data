@@ -226,6 +226,27 @@ def test_module_enables_the_proxy_ssl_header_only_for_a_specific_proxy():
     assert wildcard.stdout.strip() == "None"
 
 
+def test_the_catalogue_loads_from_the_worked_in_locale_by_default():
+    result = run_settings(
+        "import strong_data.settings as s; print(s.LOCALE_PATHS[0].as_posix())",
+        STRONG_SECRET_KEY=REAL_SECRET,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().endswith("/locale")
+
+
+def test_the_catalogue_directory_moves_out_of_the_checkout_when_asked():
+    result = run_settings(
+        "import strong_data.settings as s; print(s.LOCALE_PATHS[0].as_posix())",
+        STRONG_SECRET_KEY=REAL_SECRET,
+        STRONG_LOCALE_DIR="/state/locale",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "/state/locale"
+
+
 def test_time_zone_defaults_to_utc(monkeypatch):
     monkeypatch.delenv("STRONG_TIME_ZONE", raising=False)
 

@@ -114,6 +114,7 @@ def test_the_account_button_is_a_labelled_disclosure_that_opens_the_panel(client
 
     assert 'popovertarget="account-menu"' in button
     assert 'aria-controls="account-menu"' in button
+    assert "data-account-toggle" in button
     assert '<span class="visually-hidden">Account</span>' in button
     assert 'aria-hidden="true"' in button
     assert "aria-expanded" not in button

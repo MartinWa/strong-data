@@ -204,6 +204,18 @@ def test_the_compiler_rejects_a_mistyped_braced_field():
     assert entry_problems(entry) == ["different placeholders"]
 
 
+def test_the_compiler_rejects_a_conversion_that_does_not_match_the_source():
+    entry = polib.POEntry(msgid="Created %(name)s.", msgstr="Skapade %(name)d.")
+
+    assert entry_problems(entry) == ["different placeholders"]
+
+
+def test_the_compiler_accepts_a_translation_that_keeps_the_conversion():
+    entry = polib.POEntry(msgid="Created %(name)s.", msgstr="Skapade %(name)s.")
+
+    assert entry_problems(entry) == []
+
+
 def test_the_compiler_refuses_to_pass_without_a_catalogue(monkeypatch, tmp_path):
     monkeypatch.setattr(compile_translations, "SOURCE_DIR", tmp_path / "locale")
     monkeypatch.setattr(sys, "argv", ["compile_translations.py", "--check"])
