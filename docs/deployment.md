@@ -361,12 +361,13 @@ by hand) is never deleted. Within them it only removes names it created itself:
 Upgrading from a release that staged uploads directly in `STRONG_PENDING_DIR` moves
 those files into `staged/` on the first sweep. Adoption is narrow on purpose: the
 pair must share an id, the JSON must carry exactly the nine keys of the preview
-summary this app writes, and the CSV must start with the export header. A file you
-keep there with a matching name — an export and its own sidecar, say — never
-qualifies. To reach that verdict the sweep opens candidate pairs, which are the only
-files outside `staged/` and `undo/` it ever reads, and a sidecar over 4 MiB is
-skipped unread. If you had a persistent pending directory, check it once after upgrading
-and delete whatever you no longer need:
+summary this app writes, and the CSV header must carry the columns the importer
+requires, in any order and quoted or not. A file you keep there with a matching
+name — an export and its own sidecar, say — never qualifies. To reach that verdict
+the sweep opens candidate pairs, which are the only files outside `staged/` and
+`undo/` it ever reads: the first 64 KiB of the CSV is enough to check its header,
+and a sidecar over 4 MiB is skipped unread. If you had a persistent pending
+directory, check it once after upgrading and delete whatever you no longer need:
 `docker compose exec strong-data ls -la /app/data/pending`.
 
 Set `STRONG_PENDING_SWEEP_SECONDS=0` to disable the thread and sweep yourself:

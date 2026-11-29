@@ -214,6 +214,20 @@ def estimate_1rm(weight: Decimal | None, reps: int) -> Decimal | None:
     return weight * (Decimal(1) + Decimal(reps) / Decimal(30))
 
 
+def has_export_headers(text: str) -> bool:
+    """Report whether a CSV carries the columns the importer requires.
+
+    Order and quoting do not matter: the columns are matched by name, exactly as
+    parse_workouts does.
+    """
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+    try:
+        fieldnames = reader.fieldnames
+    except csv.Error:
+        return False
+    return not REQUIRED_HEADERS - set(fieldnames or ())
+
+
 def parse_workouts(text: str) -> ParsedWorkouts:
     text = text.lstrip("\ufeff")
     if not text.strip():

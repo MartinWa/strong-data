@@ -511,6 +511,35 @@ def test_a_pair_without_the_export_header_is_not_adopted(pending_root):
     assert (pending_root / f"{IMPORT_ID}.csv").is_file()
 
 
+@pytest.mark.parametrize(
+    "header",
+    [
+        '"Date","Workout Name","Duration","Exercise Name","Set Order","Weight","Reps"\n',
+        "Reps,Weight,Set Order,Exercise Name,Workout Name,Date\n",
+    ],
+)
+def test_a_header_the_importer_accepts_is_adopted(pending_root, header):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.csv").write_text(header, encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 2
+
+    assert (pending.staged_dir() / f"{IMPORT_ID}.csv").is_file()
+
+
+def test_a_header_missing_a_required_column_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.csv").write_text(
+        "Date,Workout Name,Duration,Exercise Name,Set Order,Weight\n", encoding="utf-8"
+    )
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
+
+
 def test_a_partial_summary_is_not_adopted(pending_root):
     pending_root.mkdir(parents=True)
     write_legacy_pair(pending_root, IMPORT_ID)

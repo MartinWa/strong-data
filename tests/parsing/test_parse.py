@@ -226,6 +226,18 @@ def test_rejects_non_exports_and_strips_byte_order_mark():
     assert len(parse_workouts(text).sessions) == 1
 
 
+def test_has_export_headers_matches_the_importer():
+    assert csv_parser.has_export_headers(csv_text())
+    assert csv_parser.has_export_headers("\ufeff" + csv_text())
+    assert csv_parser.has_export_headers(
+        '"Date","Workout Name","Exercise Name","Set Order","Weight","Reps"\n'
+    )
+    assert csv_parser.has_export_headers("Reps,Weight,Set Order,Exercise Name,Workout Name,Date\n")
+    assert not csv_parser.has_export_headers("Date,Workout Name,Exercise Name,Set Order,Weight\n")
+    assert not csv_parser.has_export_headers("")
+    assert not csv_parser.has_export_headers('"Date,Workout Name\n')
+
+
 def test_out_of_range_numbers_are_skipped_or_nulled():
     text = csv_text(
         "2026-01-05 08:00:00,Push,54m,Bench,0,80,5,0,0,8",

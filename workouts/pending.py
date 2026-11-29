@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from parsing import ParsedWorkouts
+from parsing import ParsedWorkouts, has_export_headers
 
 from .limits import MAX_UPLOAD_BYTES
 
@@ -174,7 +174,7 @@ SUMMARY_KEYS = frozenset(
     }
 )
 SUMMARY_MAX_BYTES = 4 * 1024 * 1024
-EXPORT_HEADER = "Date,Workout Name"
+HEADER_READ_BYTES = 64 * 1024
 
 
 def is_legacy_staging(stem: str, root: Path) -> bool:
@@ -182,8 +182,8 @@ def is_legacy_staging(stem: str, root: Path) -> bool:
 
     A pair of look-alike names is not enough: an operator's export and its sidecar
     can match the pattern too. Both files must look like what the app wrote, so the
-    JSON has to carry exactly the preview summary and the CSV has to start with the
-    export header.
+    JSON has to carry exactly the preview summary and the CSV has to carry the
+    columns the importer requires.
     """
     csv_path = root / f"{stem}.csv"
     summary_path = root / f"{stem}.json"
@@ -196,11 +196,11 @@ def is_legacy_staging(stem: str, root: Path) -> bool:
     if not isinstance(summary, dict) or set(summary) != SUMMARY_KEYS:
         return False
     try:
-        with csv_path.open("r", encoding="utf-8-sig") as handle:
-            header = handle.readline()
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            head = handle.read(HEADER_READ_BYTES)
     except OSError, ValueError:
         return False
-    return header.startswith(EXPORT_HEADER)
+    return has_export_headers(head)
 
 
 def migrate_legacy_staging() -> int:
