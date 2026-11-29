@@ -50,7 +50,7 @@ docker run --rm --network none --read-only --cap-drop ALL \
 - `pyproject.toml`, `uv.lock`, `.python-version` — pinned toolchain
 - `tools/` — repository scripts (hygiene guard, dev entrypoint, production check,
   image audit, release publisher)
-- `tests/` — `parsing/`, `import/`, `api/`, `browser/`, `fixtures/`
+- `tests/` — `parsing/`, `import/`, `api/`, `rendering/`, `fixtures/`
 - `docs/` — usage, deployment, backup/recovery, development, API
 - `planning/` — private working notes (never committed)
 - `.github/workflows/ci.yml` — lint, test and hygiene checks in the development

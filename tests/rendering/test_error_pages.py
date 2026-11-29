@@ -39,7 +39,7 @@ def test_404_offers_a_way_back_for_a_logged_in_user(client, settings):
 @pytest.mark.django_db(transaction=True)
 def test_unhandled_exception_renders_the_branded_500(settings):
     settings.DEBUG = False
-    settings.ROOT_URLCONF = "tests.browser.boom_urls"
+    settings.ROOT_URLCONF = "tests.rendering.boom_urls"
 
     response = Client(raise_request_exception=False).get("/boom/")
 

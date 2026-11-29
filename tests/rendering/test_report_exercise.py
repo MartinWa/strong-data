@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 
-from tests.browser.test_reports_page import HEADER, row
+from tests.rendering.test_reports_page import HEADER, row
 from workouts.services import import_workouts_csv
 
 

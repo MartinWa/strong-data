@@ -162,8 +162,15 @@ def test_bodyweight_only_range_draws_a_zero_axis_without_nan(client, db):
     assert "inf" not in content.lower().replace("in progress", "")
 
 
-def test_partial_buckets_are_marked_in_the_chart(signed_in):
-    content = signed_in.get(reverse("reports") + "?range=12w").content.decode()
+def test_partial_buckets_are_marked_in_the_chart(client, db, monkeypatch):
+    pinned = date(2026, 12, 2)
+    user = get_user_model().objects.create_user(username="partial-user", password="x")
+    import_workouts_csv(user, report_csv(pinned))
+    client.force_login(user)
+    monkeypatch.setattr("workouts.views.timezone.localdate", lambda: pinned)
+
+    content = client.get(reverse("reports") + "?range=12w").content.decode()
+
     assert "bar-partial" in content
     assert "in progress" in content
 

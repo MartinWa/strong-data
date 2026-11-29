@@ -8,14 +8,16 @@ Python 3.14 is pinned in `.python-version`; uv installs it automatically.
 
 ```sh
 uv sync --frozen
-uv run python manage.py migrate
+STRONG_DEBUG=true uv run python manage.py migrate
 ```
 
 Settings are read from the environment: `STRONG_SECRET_KEY`, `STRONG_DEBUG`,
-`STRONG_ALLOWED_HOSTS`, `STRONG_DB_PATH` and `STRONG_TIME_ZONE`. See
-`.env.example`; never commit a real `.env`. With `STRONG_DEBUG` unset the app runs
-in production mode and refuses to start without a real secret key, so either
-export one or set `STRONG_DEBUG=true` for the local fallback. `STRONG_TIME_ZONE`
+`STRONG_ALLOWED_HOSTS`, `STRONG_DB_PATH` and `STRONG_TIME_ZONE`. `.env.example`
+lists them for Compose, but `uv run` and `manage.py` do not read a `.env` file at
+all: export the variables in your shell (`set -a; . ./.env; set +a`) or pass them
+per command. Never commit a real `.env`. With `STRONG_DEBUG` unset the app runs in
+production mode and refuses to start without a real secret key, so either export
+one or set `STRONG_DEBUG=true` as above for the local fallback. `STRONG_TIME_ZONE`
 sets the import zone for new sessions and the zone used to render local times.
 Existing sessions keep their import zone for later merges. The test suite
 supplies its own synthetic key through
@@ -52,8 +54,12 @@ with `git add -f`. Both modes need a git checkout: outside a working tree, or wi
 no `git` on the machine, the guard stops with a `Hygiene check cannot run` message
 and exit code 2 rather than guessing which files to read.
 
+`tests/rendering/` holds the server-rendered page checks: they drive Django's test
+client and assert on the HTML, so they cover templates and context, not JavaScript.
+
 CI runs these in the Linux development container, plus the lockfile check, the
-dependency and image audits and the production-image check. Images that get
+dependency and image audits, the production-image check and a start of the shipped
+image under its own `CMD` and `HEALTHCHECK`. Images that get
 audited or published are built without the layer cache, so the Debian packages
 they inherit are upgraded on every run instead of a cached `apt-get upgrade`
 leaving fixes unapplied while the scan reports them. To reproduce CI's
