@@ -1,3 +1,4 @@
+import json
 import os
 import threading
 import time
@@ -466,17 +467,96 @@ def test_summarize_counts_every_warning_but_caps_the_listed_lines():
     assert group["hidden_rows"] == 30 - pending.WARNING_ROW_LIMIT
 
 
+LEGACY_CSV = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n"
+LEGACY_SUMMARY = json.dumps(pending.summarize(parse_workouts(csv_text())))
+
+
+def write_legacy_pair(root, stem):
+    (root / f"{stem}.csv").write_text(LEGACY_CSV, encoding="utf-8")
+    (root / f"{stem}.json").write_text(LEGACY_SUMMARY, encoding="utf-8")
+
+
 def test_legacy_staged_files_are_moved_into_the_staged_directory(pending_root):
     pending_root.mkdir(parents=True)
-    legacy = pending_root / f"{IMPORT_ID}.csv"
-    legacy.write_text("Date,Workout Name\n", encoding="utf-8")
-    (pending_root / f"{IMPORT_ID}.json").write_text("{}", encoding="utf-8")
+    write_legacy_pair(pending_root, IMPORT_ID)
 
     assert pending.migrate_legacy_staging() == 2
 
-    assert not legacy.exists()
+    assert sorted(path.name for path in pending_root.iterdir()) == ["staged"]
     assert (pending.staged_dir() / f"{IMPORT_ID}.csv").is_file()
     assert (pending.staged_dir() / f"{IMPORT_ID}.json").is_file()
+
+
+def test_an_operator_export_with_a_sidecar_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    stem = "strong-workout-export"
+    (pending_root / f"{stem}.csv").write_text(LEGACY_CSV, encoding="utf-8")
+    (pending_root / f"{stem}.json").write_text('{"exported_at": "2026-01-05"}', encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert sorted(path.name for path in pending_root.iterdir()) == [
+        f"{stem}.csv",
+        f"{stem}.json",
+    ]
+
+
+def test_a_pair_without_the_export_header_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    (pending_root / f"{IMPORT_ID}.csv").write_text("note,value\n", encoding="utf-8")
+    (pending_root / f"{IMPORT_ID}.json").write_text(LEGACY_SUMMARY, encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
+
+
+def test_a_partial_summary_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.json").write_text(
+        '{"sessions": [], "session_total": 0, "exercises": [], "total_sets": 0}',
+        encoding="utf-8",
+    )
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert sorted(path.name for path in pending_root.iterdir()) == [
+        f"{IMPORT_ID}.csv",
+        f"{IMPORT_ID}.json",
+    ]
+
+
+def test_a_summary_that_is_not_an_object_is_not_adopted(pending_root):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.json").write_text("[]", encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
+
+
+def test_an_oversized_sidecar_is_not_adopted(pending_root, monkeypatch):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    monkeypatch.setattr(pending, "SUMMARY_MAX_BYTES", 8)
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
+
+
+def test_an_unreadable_export_header_does_not_escape_the_migration(pending_root):
+    pending_root.mkdir(parents=True)
+    write_legacy_pair(pending_root, IMPORT_ID)
+    (pending_root / f"{IMPORT_ID}.csv").write_bytes(
+        "Date,Workout Name,Caf\xe9,Duration\n".encode("latin-1")
+    )
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert (pending_root / f"{IMPORT_ID}.csv").is_file()
 
 
 def test_a_single_look_alike_file_at_the_root_is_not_migrated(pending_root):
@@ -492,10 +572,9 @@ def test_a_single_look_alike_file_at_the_root_is_not_migrated(pending_root):
 def test_a_migrated_legacy_file_expires_with_the_rest(pending_root):
     pending_root.mkdir(parents=True)
     expired = time.time() - pending.PENDING_TTL_SECONDS - 60
+    write_legacy_pair(pending_root, IMPORT_ID)
     for suffix in ("csv", "json"):
-        legacy = pending_root / f"{IMPORT_ID}.{suffix}"
-        legacy.write_text("{}", encoding="utf-8")
-        os.utime(legacy, (expired, expired))
+        os.utime(pending_root / f"{IMPORT_ID}.{suffix}", (expired, expired))
 
     assert pending.purge_stale() == 2
 

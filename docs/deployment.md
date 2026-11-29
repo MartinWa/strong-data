@@ -355,15 +355,19 @@ passed through by the production Compose file, so `STRONG_UNDO_TTL_SECONDS` and
 `STRONG_PENDING_DIR` can be set in `.env`. Uploads are staged in `staged/` and undo
 backups in `undo/` below that directory, and the sweep only looks inside those two,
 so anything else you keep there (a database, its sidecars, an export you dropped in
-by hand) is never read or deleted. Within them it only removes names it created
-itself: `<import id>.csv`, `<import id>.json` and `undo/<stash id>.json`.
+by hand) is never deleted. Within them it only removes names it created itself:
+`<import id>.csv`, `<import id>.json` and `undo/<stash id>.json`.
 
 Upgrading from a release that staged uploads directly in `STRONG_PENDING_DIR` moves
-those files into `staged/` on the first sweep: a staged upload is an id with both a
-`.csv` and a `.json`, and only such pairs are adopted. Anything else that release
-left in the directory stays where it is and is never touched. If you had a
-persistent pending directory, check it once after upgrading and delete whatever you
-no longer need: `docker compose exec strong-data ls -la /app/data/pending`.
+those files into `staged/` on the first sweep. Adoption is narrow on purpose: the
+pair must share an id, the JSON must carry exactly the nine keys of the preview
+summary this app writes, and the CSV must start with the export header. A file you
+keep there with a matching name — an export and its own sidecar, say — never
+qualifies. To reach that verdict the sweep opens candidate pairs, which are the only
+files outside `staged/` and `undo/` it ever reads, and a sidecar over 4 MiB is
+skipped unread. If you had a persistent pending directory, check it once after upgrading
+and delete whatever you no longer need:
+`docker compose exec strong-data ls -la /app/data/pending`.
 
 Set `STRONG_PENDING_SWEEP_SECONDS=0` to disable the thread and sweep yourself:
 

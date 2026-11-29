@@ -160,13 +160,51 @@ def discard_stash(stash_id: str) -> None:
         path.unlink(missing_ok=True)
 
 
-def migrate_legacy_staging() -> int:
-    """Move staged files written before the staged/ subdirectory existed.
+SUMMARY_KEYS = frozenset(
+    {
+        "sessions",
+        "session_total",
+        "exercises",
+        "warning_total",
+        "warning_rows",
+        "warning_groups",
+        "sample_groups",
+        "sample_set_count",
+        "total_sets",
+    }
+)
+SUMMARY_MAX_BYTES = 4 * 1024 * 1024
+EXPORT_HEADER = "Date,Workout Name"
 
-    A staged upload is always an id with both a ``.csv`` and a ``.json``, so the
-    pair is the signature that identifies our files; a single look-alike file at
-    the root belongs to the operator and is left alone.
+
+def is_legacy_staging(stem: str, root: Path) -> bool:
+    """Recognise a staged upload written before the staged/ subdirectory existed.
+
+    A pair of look-alike names is not enough: an operator's export and its sidecar
+    can match the pattern too. Both files must look like what the app wrote, so the
+    JSON has to carry exactly the preview summary and the CSV has to start with the
+    export header.
     """
+    csv_path = root / f"{stem}.csv"
+    summary_path = root / f"{stem}.json"
+    try:
+        if summary_path.stat().st_size > SUMMARY_MAX_BYTES:
+            return False
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return False
+    if not isinstance(summary, dict) or set(summary) != SUMMARY_KEYS:
+        return False
+    try:
+        with csv_path.open("r", encoding="utf-8-sig") as handle:
+            header = handle.readline()
+    except OSError, ValueError:
+        return False
+    return header.startswith(EXPORT_HEADER)
+
+
+def migrate_legacy_staging() -> int:
+    """Move staged files written before the staged/ subdirectory existed."""
     root = pending_dir()
     if not root.is_dir():
         return 0
@@ -180,7 +218,7 @@ def migrate_legacy_staging() -> int:
             paired.setdefault(path.stem, set()).add(path.suffix)
     moved = 0
     for stem, suffixes in paired.items():
-        if suffixes != STAGED_SUFFIXES:
+        if suffixes != STAGED_SUFFIXES or not is_legacy_staging(stem, root):
             continue
         for suffix in sorted(suffixes):
             source = root / f"{stem}{suffix}"

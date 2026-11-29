@@ -102,9 +102,13 @@ jobs:
             local digest=$1
             local out=""
             if ! out=$(gh api "repos/$GITHUB_REPOSITORY/attestations/$digest" --jq '.attestations | length' 2> "$RUNNER_TEMP/att-error"); then
-              grep -Fq '(HTTP 404)' "$RUNNER_TEMP/att-error" || fail "cannot read attestations for $digest: $(cat "$RUNNER_TEMP/att-error")"
-              echo 0
-              return 0
+              if grep -Fq '(HTTP 404)' "$RUNNER_TEMP/att-error"; then
+                echo 0
+                return 0
+              fi
+              # stdout is captured here; report on stderr and let the caller's set -e stop the run.
+              echo "::error::cannot read attestations for $digest: $(cat "$RUNNER_TEMP/att-error")" >&2
+              return 1
             fi
             echo "${out:-0}"
           }
