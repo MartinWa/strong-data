@@ -5,6 +5,6 @@ document.querySelectorAll("[data-submit-once]").forEach(function (button) {
   form.addEventListener("submit", function (event) {
     if (event.submitter && event.submitter !== button) return;
     button.disabled = true;
-    button.textContent = "Importing…";
+    button.textContent = button.dataset.labelBusy;
   });
 });

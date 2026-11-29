@@ -63,6 +63,8 @@ jobs:
         run: |
           docker compose -f compose.development.yaml run --rm strong-data python manage.py check --database default
           docker compose -f compose.development.yaml run --rm strong-data python manage.py makemigrations --check --dry-run
+      - name: Check the translation catalogue
+        run: docker compose -f compose.development.yaml run --rm strong-data python tools/compile_translations.py --check
       - name: Check repository hygiene
         run: docker compose -f compose.development.yaml run --rm strong-data python tools/check_no_private_data.py
       - name: Check the clean development startup path
@@ -163,5 +165,31 @@ jobs:
             sleep 2
           done
           test "$(docker inspect --format '{{.State.Health.Status}}' strong-data-health)" = healthy
+      - name: Check that the image serves the compiled Swedish catalogue
+        run: |
+          docker run --rm --interactive --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --tmpfs /tmp \
+            --env STRONG_SECRET_KEY=synthetic-ci-container-key-never-for-runtime-00000000000000000 \
+            --env STRONG_ALLOWED_HOSTS=127.0.0.1 \
+            strong-data:ci python - <<'PY'
+          import os
+
+          import django
+
+          os.environ.setdefault("DJANGO_SETTINGS_MODULE", "strong_data.settings")
+          django.setup()
+
+          from django.test import Client
+
+          client = Client(SERVER_NAME="127.0.0.1")
+          client.cookies["django_language"] = "sv"
+          response = client.get("/accounts/login/")
+          body = response.content.decode()
+          assert response.status_code == 200, response.status_code
+          assert response["Content-Language"] == "sv", response["Content-Language"]
+          assert '<html lang="sv">' in body, body[:400]
+          assert "Kom ihåg mig" in body, body[:400]
+          print("The image serves the Swedish catalogue.")
+          PY
       - name: Audit the production image
         run: bash tools/audit_image.sh strong-data:ci

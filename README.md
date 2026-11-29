@@ -29,6 +29,9 @@ records, muscle-group corrections and a token-authenticated API.
   deletes; re-importing the same export changes nothing
 - Individual session deletion on the Sessions page, with time-limited undo in
   the current sign-in session
+- English and Swedish interface, chosen in the account menu and kept in a cookie:
+  display numbers and the month and weekday names in report copy follow the
+  language, table dates stay ISO, and the admin and the API stay English
 - Read-only, versioned, owner-scoped API with a generated OpenAPI reference
 
 ## What it looks like
@@ -39,7 +42,7 @@ records, muscle-group corrections and a token-authenticated API.
 
 **Sessions** are the home page, newest first, one row per workout — [Sessions](docs/usage.md#sessions).
 
-![The sessions page: a legs workout expanded into one table per exercise](docs/images/sessions.png)
+![The sessions page: a push workout expanded, with one table per exercise](docs/images/sessions.png)
 
 **Reports** turn the stored history into totals, load, muscle balance, consistency, records and a yearly comparison — [Reports](docs/usage.md#reports).
 

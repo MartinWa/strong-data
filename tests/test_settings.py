@@ -103,7 +103,7 @@ def secure_cookies(**overrides):
             sys.executable,
             "-c",
             "import strong_data.settings as s;"
-            " print(s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE)",
+            " print(s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE, s.LANGUAGE_COOKIE_SECURE)",
         ],
         cwd=ROOT,
         env=env,
@@ -115,11 +115,11 @@ def secure_cookies(**overrides):
 
 
 def test_secure_cookies_are_on_in_production():
-    assert secure_cookies(STRONG_SECRET_KEY=REAL_SECRET) == "True True"
+    assert secure_cookies(STRONG_SECRET_KEY=REAL_SECRET) == "True True True"
 
 
 def test_secure_cookies_are_off_in_development():
-    assert secure_cookies(STRONG_DEBUG="true") == "False False"
+    assert secure_cookies(STRONG_DEBUG="true") == "False False False"
 
 
 def run_settings(code, **overrides):
@@ -224,6 +224,27 @@ def test_module_enables_the_proxy_ssl_header_only_for_a_specific_proxy():
     assert specific.stdout.strip() == "('HTTP_X_FORWARDED_PROTO', 'https')"
     assert wildcard.returncode == 0, wildcard.stderr
     assert wildcard.stdout.strip() == "None"
+
+
+def test_the_catalogue_loads_from_the_worked_in_locale_by_default():
+    result = run_settings(
+        "import strong_data.settings as s; print(s.LOCALE_PATHS[0].as_posix())",
+        STRONG_SECRET_KEY=REAL_SECRET,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().endswith("/locale")
+
+
+def test_the_catalogue_directory_moves_out_of_the_checkout_when_asked():
+    result = run_settings(
+        "import strong_data.settings as s; print(s.LOCALE_PATHS[0].as_posix())",
+        STRONG_SECRET_KEY=REAL_SECRET,
+        STRONG_LOCALE_DIR="/state/locale",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "/state/locale"
 
 
 def test_time_zone_defaults_to_utc(monkeypatch):

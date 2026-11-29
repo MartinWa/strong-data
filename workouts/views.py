@@ -17,6 +17,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from parsing import InvalidCSVError, classify_muscle, parse_workouts
@@ -24,6 +25,7 @@ from parsing import InvalidCSVError, classify_muscle, parse_workouts
 from . import pending
 from .forms import (
     MUSCLE_CHOICES,
+    TOKEN_NAME_TAKEN_MESSAGE,
     MuscleGroupForm,
     TokenForm,
     UploadForm,
@@ -53,8 +55,113 @@ ExerciseMetaFormSet = modelformset_factory(
 PENDING_IMPORT_KEY = "pending_import"
 UNDO_STASHES_KEY = "undo_stashes"
 SESSIONS_PAGE_SIZE = 25
-TOO_LARGE_MESSAGE = "CSV export must be 10 MB or smaller. Choose a smaller file."
-PREVIEW_MISSING_MESSAGE = "Your preview expired or was not found. Upload the CSV again."
+TOO_LARGE_MESSAGE = gettext_lazy("CSV export must be 10 MB or smaller. Choose a smaller file.")
+PREVIEW_MISSING_MESSAGE = gettext_lazy(
+    "Your preview expired or was not found. Upload the CSV again."
+)
+NO_ROWS_MESSAGE = gettext_lazy("CSV export contains no importable rows")
+STORE_FAILED_MESSAGE = gettext_lazy("The upload could not be stored. Try again.")
+TOKEN_MISSING_MESSAGE = gettext_lazy("That token was not found.")
+UNREADABLE_FILE_MESSAGE = gettext_lazy("The file is not UTF-8 text.")
+CSV_FAILURES = {
+    "Invalid CSV: ": gettext_lazy("Invalid CSV: %(detail)s"),
+    "Missing required CSV headers: ": gettext_lazy("Missing required CSV headers: %(detail)s"),
+    "CSV export exceeds the ": gettext_lazy("CSV export exceeds the %(detail)s"),
+}
+EMPTY_FILE_MESSAGE = gettext_lazy("CSV file is empty")
+
+
+def _import_failure_message(error):
+    if isinstance(error, UnicodeDecodeError):
+        return UNREADABLE_FILE_MESSAGE
+    detail = str(error)
+    if detail == "CSV file is empty":
+        return EMPTY_FILE_MESSAGE
+    for prefix, template in CSV_FAILURES.items():
+        if detail.startswith(prefix):
+            return str(template) % {"detail": detail[len(prefix) :]}
+    return detail
+
+
+def _count_sessions(count):
+    return ngettext("%(count)s session", "%(count)s sessions", count) % {"count": count}
+
+
+def _count_sets(count):
+    return ngettext("%(count)s set", "%(count)s sets", count) % {"count": count}
+
+
+def _count_exercises(count):
+    return ngettext("%(count)s exercise", "%(count)s exercises", count) % {"count": count}
+
+
+def _import_message(result):
+    sessions = _count_sessions(result.added_sessions)
+    sets = _count_sets(result.added_sets)
+    notes = []
+    if result.skipped_sets:
+        notes.append(
+            gettext("%(count)s skipped as already stored or repeated in the file")
+            % {"count": result.skipped_sets}
+        )
+    if result.conflicted:
+        notes.append(
+            ngettext(
+                "%(count)s conflict kept as stored",
+                "%(count)s conflicts kept as stored",
+                result.conflicted,
+            )
+            % {"count": result.conflicted}
+        )
+    if notes:
+        return gettext("Imported %(sessions)s and %(sets)s. (%(notes)s)") % {
+            "sessions": sessions,
+            "sets": sets,
+            "notes": "; ".join(notes),
+        }
+    return gettext("Imported %(sessions)s and %(sets)s.") % {
+        "sessions": sessions,
+        "sets": sets,
+    }
+
+
+WARNING_CAUSES = {
+    "distance out of range; stored as null": gettext_lazy("distance out of range; stored as null"),
+    "estimated 1RM out of range; stored as null": gettext_lazy(
+        "estimated 1RM out of range; stored as null"
+    ),
+    "incomplete row; row skipped": gettext_lazy("incomplete row; row skipped"),
+    "invalid RPE; stored as null": gettext_lazy("invalid RPE; stored as null"),
+    "invalid date; row skipped": gettext_lazy("invalid date; row skipped"),
+    "invalid distance; stored as null": gettext_lazy("invalid distance; stored as null"),
+    "invalid duration; stored as null": gettext_lazy("invalid duration; stored as null"),
+    "invalid reps; row skipped": gettext_lazy("invalid reps; row skipped"),
+    "invalid seconds; stored as null": gettext_lazy("invalid seconds; stored as null"),
+    "invalid set order; row skipped": gettext_lazy("invalid set order; row skipped"),
+    "invalid weight; stored as null": gettext_lazy("invalid weight; stored as null"),
+    "missing workout and exercise; row skipped": gettext_lazy(
+        "missing workout and exercise; row skipped"
+    ),
+    "name too long; row skipped": gettext_lazy("name too long; row skipped"),
+    "negative distance; stored as null": gettext_lazy("negative distance; stored as null"),
+    "negative seconds; stored as null": gettext_lazy("negative seconds; stored as null"),
+    "negative weight; row skipped": gettext_lazy("negative weight; row skipped"),
+    "seconds out of range; stored as null": gettext_lazy("seconds out of range; stored as null"),
+    "session duration differs from an earlier row; using the longest": gettext_lazy(
+        "session duration differs from an earlier row; using the longest"
+    ),
+    "session volume out of range; row skipped": gettext_lazy(
+        "session volume out of range; row skipped"
+    ),
+    "volume out of range; row skipped": gettext_lazy("volume out of range; row skipped"),
+    "weight out of range; stored as null": gettext_lazy("weight out of range; stored as null"),
+}
+
+
+def translated_warnings(groups):
+    for group in groups:
+        group["message"] = str(WARNING_CAUSES.get(group["message"], group["message"]))
+    return groups
 
 
 def _discard_pending(request, import_id):
@@ -64,7 +171,7 @@ def _discard_pending(request, import_id):
 
 def _expired(request, import_id):
     _discard_pending(request, import_id)
-    messages.error(request, "This preview expired. Upload the CSV again.")
+    messages.error(request, gettext("This preview expired. Upload the CSV again."))
     return redirect("upload")
 
 
@@ -129,10 +236,10 @@ def upload(request):
                     raw = upload_file.read().decode("utf-8-sig")
                     parsed = parse_workouts(raw)
                 except (UnicodeDecodeError, InvalidCSVError) as exc:
-                    form.add_error("csv_file", str(exc))
+                    form.add_error("csv_file", _import_failure_message(exc))
                 else:
                     if not parsed.sessions:
-                        form.add_error("csv_file", "CSV export contains no importable rows")
+                        form.add_error("csv_file", NO_ROWS_MESSAGE)
                     else:
                         previous = request.session.get(PENDING_IMPORT_KEY)
                         if previous:
@@ -142,7 +249,7 @@ def upload(request):
                         try:
                             pending.save(import_id, raw, parsed)
                         except OSError:
-                            form.add_error("csv_file", "The upload could not be stored. Try again.")
+                            form.add_error("csv_file", STORE_FAILED_MESSAGE)
                         else:
                             request.session[PENDING_IMPORT_KEY] = {
                                 "id": import_id,
@@ -174,11 +281,11 @@ def preview(request):
         if not hmac.compare_digest(
             posted_id.encode(), import_id.encode()
         ) or not hmac.compare_digest(posted_fingerprint.encode(), stored["fingerprint"].encode()):
-            messages.error(request, "This preview is stale. Upload the CSV again.")
+            messages.error(request, gettext("This preview is stale. Upload the CSV again."))
             return redirect("upload")
         if request.POST.get("action") == "cancel":
             _discard_pending(request, import_id)
-            messages.info(request, "Preview discarded. Nothing was imported.")
+            messages.info(request, gettext("Preview discarded. Nothing was imported."))
             return redirect("upload")
         raw = pending.load_csv(import_id)
         if raw is None:
@@ -186,38 +293,28 @@ def preview(request):
         try:
             result = import_workouts_csv(request.user, raw)
         except (EmptyImportError, ImportLimitError, InvalidCSVError) as exc:
-            messages.error(request, str(exc))
+            messages.error(request, _import_failure_message(exc))
             _discard_pending(request, import_id)
             return redirect("upload")
         except OperationalError as exc:
             if "lock" not in str(exc).lower():
                 raise
-            messages.error(request, "The database was busy, please try again")
+            messages.error(request, gettext("The database was busy, please try again"))
             return redirect("preview")
         except IntegrityError:
             messages.error(
-                request, "Another import landed at the same time. Confirm again to merge."
+                request,
+                gettext("Another import landed at the same time. Confirm again to merge."),
             )
             return redirect("preview")
         _discard_pending(request, import_id)
-        message = (
-            f"Imported {result.added_sessions} session{'' if result.added_sessions == 1 else 's'} "
-            f"and {result.added_sets} set{'' if result.added_sets == 1 else 's'}."
-        )
-        notes = []
-        if result.skipped_sets:
-            notes.append(f"{result.skipped_sets} skipped as already stored or repeated in the file")
-        if result.conflicted:
-            plural = "" if result.conflicted == 1 else "s"
-            notes.append(f"{result.conflicted} conflict{plural} kept as stored")
-        if notes:
-            message += f" ({'; '.join(notes)})"
-        messages.success(request, message)
+        messages.success(request, _import_message(result))
         return redirect("sessions")
     raw = pending.load_csv(import_id)
     if raw is None:
         return _expired(request, import_id)
     comparison = compare_import(request.user, parse_workouts(raw))
+    translated_warnings(summary["warning_groups"])
     return render(
         request,
         "workouts/preview.html",
@@ -308,8 +405,11 @@ def delete_sessions(request):
         Exercise.objects.filter(owner=request.user).delete()
     messages.success(
         request,
-        f"Deleted {session_total} session{'' if session_total == 1 else 's'} "
-        f"and {set_total} set{'' if set_total == 1 else 's'}.",
+        gettext("Deleted %(sessions)s and %(sets)s.")
+        % {
+            "sessions": _count_sessions(session_total),
+            "sets": _count_sets(set_total),
+        },
     )
     return redirect("sessions")
 
@@ -333,7 +433,10 @@ def delete_session(request, pk):
             stashed = not too_big and pending.save_stash(stash_id, payload)
             if not stashed and not confirmed:
                 messages.error(
-                    request, "The undo backup could not be written, so the session was not deleted."
+                    request,
+                    gettext(
+                        "The undo backup could not be written, so the session was not deleted."
+                    ),
                 )
                 return redirect("sessions")
             set_total = len(payload["sets"])
@@ -342,7 +445,9 @@ def delete_session(request, pk):
     except OperationalError as exc:
         if "lock" not in str(exc).lower():
             raise
-        messages.error(request, "The database was busy. Please try deleting the session again.")
+        messages.error(
+            request, gettext("The database was busy. Please try deleting the session again.")
+        )
         return redirect("sessions")
     finally:
         if not keep_stash:
@@ -351,9 +456,17 @@ def delete_session(request, pk):
         stashes = _available_undo_stashes(request)
         stashes[stash_id] = {"session": str(session), "at": timezone.now().isoformat()}
         request.session[UNDO_STASHES_KEY] = stashes
-    message = f"Deleted {session} ({set_total} set{'' if set_total == 1 else 's'})."
-    if not keep_stash:
-        message += " No undo backup was kept."
+    sets = _count_sets(set_total)
+    if keep_stash:
+        message = gettext("Deleted %(session)s (%(sets)s).") % {
+            "session": session,
+            "sets": sets,
+        }
+    else:
+        message = gettext("Deleted %(session)s (%(sets)s). No undo backup was kept.") % {
+            "session": session,
+            "sets": sets,
+        }
     messages.success(request, message)
     return redirect("sessions")
 
@@ -363,38 +476,45 @@ def delete_session(request, pk):
 def undo_delete(request):
     stash_id = request.POST.get("stash_id", "")
     if not stash_id:
-        messages.info(request, "There is nothing to undo.")
+        messages.info(request, gettext("There is nothing to undo."))
         return redirect("sessions")
     payload = pending.load_stash(stash_id)
     if payload is None or payload.get("owner_id") != request.user.id:
         _forget_undo_stash(request, stash_id)
-        messages.error(request, "The undo backup expired or was not found.")
+        messages.error(request, gettext("The undo backup expired or was not found."))
         return redirect("sessions")
     try:
         added = restore_stash(request.user, payload)
     except OperationalError as exc:
         if "lock" not in str(exc).lower():
             raise
-        messages.error(request, "The database was busy. Please try restoring the session again.")
+        messages.error(
+            request, gettext("The database was busy. Please try restoring the session again.")
+        )
         return redirect("sessions")
     except ImportLimitError:
         messages.error(
             request,
-            "The undo backup cannot be restored yet: the combined volume is out of range. "
-            "Remove the overlapping session and try again; the backup is kept until it expires.",
+            gettext(
+                "The undo backup cannot be restored yet: the combined volume is out of range. "
+                "Remove the overlapping session and try again; the backup is kept until it expires."
+            ),
         )
         return redirect("sessions")
     except KeyError, TypeError, ValueError, InvalidOperation:
         pending.discard_stash(stash_id)
         _forget_undo_stash(request, stash_id)
-        messages.error(request, "The undo backup could not be read.")
+        messages.error(request, gettext("The undo backup could not be read."))
         return redirect("sessions")
     pending.discard_stash(stash_id)
     _forget_undo_stash(request, stash_id)
     messages.success(
         request,
-        f"Restored {payload['session']['workout_name']} "
-        f"with {added} set{'' if added == 1 else 's'}.",
+        gettext("Restored %(session)s with %(sets)s.")
+        % {
+            "session": payload["session"]["workout_name"],
+            "sets": _count_sets(added),
+        },
     )
     return redirect("sessions")
 
@@ -416,11 +536,14 @@ def _merge_group_spellings(forms):
 
 def _muscle_change_message(changed):
     if not changed:
-        return "No changes to save."
+        return gettext("No changes to save.")
     if len(changed) == 1:
         meta = changed[0].instance
-        return f"{meta.exercise_name} → {meta.muscle_group} saved."
-    return f"Saved {len(changed)} muscle groups."
+        return gettext("%(exercise)s → %(group)s saved.") % {
+            "exercise": meta.exercise_name,
+            "group": meta.muscle_group,
+        }
+    return gettext("Saved %(count)s muscle groups.") % {"count": len(changed)}
 
 
 def _custom_groups(user):
@@ -484,19 +607,22 @@ def delete_group(request):
     name = clean_group_name(request.POST.get("group"))
     built_in = {choice.casefold() for choice in MUSCLE_CHOICES}
     if not name or name.casefold() in built_in:
-        messages.error(request, "That group cannot be deleted.")
+        messages.error(request, gettext("That group cannot be deleted."))
         return redirect("muscles")
     metas = list(ExerciseMeta.objects.filter(owner=request.user, muscle_group=name))
     if not metas:
-        messages.info(request, f"No exercise uses {name}.")
+        messages.info(request, gettext("No exercise uses %(name)s.") % {"name": name})
         return redirect("muscles")
     for meta in metas:
         meta.muscle_group = classify_muscle(meta.exercise_name)
         meta.save(update_fields=["muscle_group"])
     messages.success(
         request,
-        f"Deleted {name}. "
-        f"{len(metas)} exercise{'' if len(metas) == 1 else 's'} reverted to the guessed group.",
+        gettext("Deleted %(name)s. %(exercises)s reverted to the guessed group.")
+        % {
+            "name": name,
+            "exercises": _count_exercises(len(metas)),
+        },
     )
     return redirect("muscles")
 
@@ -520,11 +646,12 @@ def tokens(request):
             except IntegrityError:
                 secret = None
                 created_name = ""
-                form.add_error("name", "A token with this name already exists.")
+                form.add_error("name", TOKEN_NAME_TAKEN_MESSAGE)
             else:
                 messages.success(
                     request,
-                    f"Created {created_name}. Copy the secret now; it is shown only once.",
+                    gettext("Created %(name)s. Copy the secret now; it is shown only once.")
+                    % {"name": created_name},
                 )
                 form = TokenForm(owner=request.user)
     else:
@@ -538,6 +665,7 @@ def tokens(request):
             "secret": secret,
             "created_name": created_name,
             "has_sessions": WorkoutSession.objects.filter(owner=request.user).exists(),
+            "hide_language_form": secret is not None,
         },
     )
 
@@ -547,14 +675,17 @@ def tokens(request):
 def revoke_token(request, pk):
     token = ApiToken.objects.filter(owner=request.user, pk=pk).first()
     if token is None:
-        messages.error(request, "That token was not found.")
+        messages.error(request, TOKEN_MISSING_MESSAGE)
         return redirect("tokens")
     if token.revoked_at is not None:
-        messages.info(request, f"{token.name} was already revoked.")
+        messages.info(request, gettext("%(name)s was already revoked.") % {"name": token.name})
         return redirect("tokens")
     token.revoked_at = timezone.now()
     token.save(update_fields=["revoked_at"])
-    messages.success(request, f"Revoked {token.name}. Clients using it stop working now.")
+    messages.success(
+        request,
+        gettext("Revoked %(name)s. Clients using it stop working now.") % {"name": token.name},
+    )
     return redirect("tokens")
 
 
@@ -563,12 +694,18 @@ def revoke_token(request, pk):
 def delete_token(request, pk):
     token = ApiToken.objects.filter(owner=request.user, pk=pk).first()
     if token is None:
-        messages.error(request, "That token was not found.")
+        messages.error(request, TOKEN_MISSING_MESSAGE)
         return redirect("tokens")
     if token.is_active:
-        messages.error(request, f"Revoke {token.name} first; a working token cannot be deleted.")
+        messages.error(
+            request,
+            gettext("Revoke %(name)s first; a working token cannot be deleted.")
+            % {"name": token.name},
+        )
         return redirect("tokens")
     name = token.name
     token.delete()
-    messages.success(request, f"Deleted {name}. That name can be used again.")
+    messages.success(
+        request, gettext("Deleted %(name)s. That name can be used again.") % {"name": name}
+    )
     return redirect("tokens")

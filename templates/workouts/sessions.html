@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% load assets formatting %}
-{% block title %}Sessions — strong-data{% endblock %}
+{% load assets formatting i18n %}
+{% block title %}{% translate "Sessions" %} — strong-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'workouts/filters.js' %}" defer></script>
 <script src="{% asset 'workouts/delete.js' %}" defer></script>
@@ -8,25 +8,25 @@
 {% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>Sessions</h1>
+  <h1>{% translate "Sessions" %}</h1>
   {% if page.paginator.count %}
   <p class="lede">
-    {{ page.paginator.count }} session{{ page.paginator.count|pluralize }}{% if filtered %} matching your filters{% else %} stored for your account{% endif %}.
+    {% if filtered %}{% blocktranslate trimmed count n=page.paginator.count %}{{ n }} session matching your filters.{% plural %}{{ n }} sessions matching your filters.{% endblocktranslate %}{% else %}{% blocktranslate trimmed count n=page.paginator.count %}{{ n }} session stored for your account.{% plural %}{{ n }} sessions stored for your account.{% endblocktranslate %}{% endif %}
   </p>
   {% endif %}
 </div>
 
 {% if undo_stashes %}
 <div class="card undo-banner">
-  <h2 id="undo-heading">Recently deleted sessions</h2>
-  <p class="muted small">Most recent first. Undo is available until you sign out, the backup expires, or the container restarts.</p>
+  <h2 id="undo-heading">{% translate "Recently deleted sessions" %}</h2>
+  <p class="muted small">{% translate "Most recent first. Undo is available until you sign out, the backup expires, or the container restarts." %}</p>
   <form method="post" action="{% url 'undo_delete' %}" aria-labelledby="undo-heading">
     {% csrf_token %}
     <ul>
       {% for stash in undo_stashes %}
       <li>
-        <button class="btn btn-sm" type="submit" name="stash_id" value="{{ stash.id }}" aria-describedby="undo-time-{{ forloop.counter }}">Undo delete of {{ stash.session }}</button>
-        <span class="muted small" id="undo-time-{{ forloop.counter }}">Deleted {{ stash.deleted_at|date:"Y-m-d H:i:s" }}</span>
+        <button class="btn btn-sm" type="submit" name="stash_id" value="{{ stash.id }}" aria-describedby="undo-time-{{ forloop.counter }}">{% blocktranslate trimmed with session=stash.session %}Undo delete of {{ session }}{% endblocktranslate %}</button>
+        <span class="muted small" id="undo-time-{{ forloop.counter }}">{% blocktranslate trimmed with stamp=stash.deleted_at|date:"Y-m-d H:i:s" %}Deleted {{ stamp }}{% endblocktranslate %}</span>
       </li>
       {% endfor %}
     </ul>
@@ -35,31 +35,31 @@
 {% endif %}
 
 {% if has_data %}
-<form class="filters" method="get" action="{% url 'sessions' %}" role="search" aria-label="Filter sessions" data-filter-form>
+<form class="filters" method="get" action="{% url 'sessions' %}" role="search" aria-label="{% translate 'Filter sessions' %}" data-filter-form>
   <div class="filters-field filters-search">
-    <label for="filter-q">Search</label>
-    <input id="filter-q" type="search" name="q" value="{{ query }}" placeholder="Workout or exercise">
+    <label for="filter-q">{% translate "Search" %}</label>
+    <input id="filter-q" type="search" name="q" value="{{ query }}" placeholder="{% translate 'Workout or exercise' %}">
   </div>
   <div class="filters-field">
-    <label for="filter-program">Program</label>
+    <label for="filter-program">{% translate "Program" %}</label>
     <select id="filter-program" name="program">
-      <option value="">All programs</option>
+      <option value="">{% translate "All programs" %}</option>
       {% for item in programs %}
       <option value="{{ item }}"{% if item == selected_program %} selected{% endif %}>{{ item }}</option>
       {% endfor %}
     </select>
   </div>
   <div class="filters-field">
-    <label for="filter-from">From</label>
+    <label for="filter-from">{% translate "From" %}</label>
     <input id="filter-from" type="date" name="from" value="{{ date_from }}">
   </div>
   <div class="filters-field">
-    <label for="filter-to">To</label>
+    <label for="filter-to">{% translate "To" %}</label>
     <input id="filter-to" type="date" name="to" value="{{ date_to }}">
   </div>
   <div class="filters-actions">
-    <button class="btn btn-primary btn-sm" type="submit">Filter</button>
-    <a class="btn btn-sm" href="{% url 'sessions' %}">Clear</a>
+    <button class="btn btn-primary btn-sm" type="submit">{% translate "Filter" %}</button>
+    <a class="btn btn-sm" href="{% url 'sessions' %}">{% translate "Clear" %}</a>
   </div>
 </form>
 {% endif %}
@@ -68,13 +68,13 @@
 <div class="empty">
   {% if has_data %}
   <svg class="empty-icon" width="38" height="38" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-  <p>No sessions match these filters.</p>
-  <a class="btn" href="{% url 'sessions' %}">Clear filters</a>
+  <p>{% translate "No sessions match these filters." %}</p>
+  <a class="btn" href="{% url 'sessions' %}">{% translate "Clear filters" %}</a>
   {% else %}
   <svg class="empty-icon" width="38" height="38" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9.5v5M6.5 7v10M17.5 7v10M21 9.5v5M6.5 12h11"/></svg>
-  <p>No sessions yet.</p>
-  <p class="small">Your imported workouts appear here, newest first.</p>
-  <a class="btn btn-primary" href="{% url 'upload' %}">Upload CSV export</a>
+  <p>{% translate "No sessions yet." %}</p>
+  <p class="small">{% translate "Your imported workouts appear here, newest first." %}</p>
+  <a class="btn btn-primary" href="{% url 'upload' %}">{% translate "Upload CSV export" %}</a>
   {% endif %}
 </div>
 {% endif %}
@@ -86,26 +86,26 @@
       <span class="session-date"><time datetime="{{ session.session_date|isodate }}">{{ session.session_date|isodate }}</time></span>
       <span class="session-title">{{ session.workout_name }}</span>
       {% if session.program and session.program != session.workout_name %}
-      <span class="meta">Program {{ session.program }}</span>
+      <span class="meta">{% blocktranslate trimmed with program=session.program %}Program {{ program }}{% endblocktranslate %}</span>
       {% endif %}
     </span>
     <span class="session-stats">
-      <span class="badge">{{ session.set_count }} set{{ session.set_count|pluralize }}</span>
+      <span class="badge">{% blocktranslate trimmed count n=session.set_count %}{{ n }} set{% plural %}{{ n }} sets{% endblocktranslate %}</span>
       <span class="badge">{{ session.total_volume_kg|kg }}</span>
       {% if session.duration_min %}<span class="badge">{{ session.duration_min }} min</span>{% endif %}
     </span>
   </summary>
   <div class="table-wrap">
     <table class="table">
-      <caption class="visually-hidden">{{ session.workout_name }} on {{ session.session_date|isodate }}: {{ session.set_count }} set{{ session.set_count|pluralize }}</caption>
+      <caption class="visually-hidden">{% blocktranslate trimmed with workout=session.workout_name date=session.session_date|isodate count n=session.set_count %}{{ workout }} on {{ date }}: {{ n }} set{% plural %}{{ workout }} on {{ date }}: {{ n }} sets{% endblocktranslate %}</caption>
       <thead>
         <tr>
-          <th scope="col" class="num">Set</th>
-          <th scope="col" class="num">Weight (kg)</th>
-          <th scope="col" class="num">Reps</th>
-          <th scope="col" class="num">RPE</th>
-          <th scope="col" class="num">Volume (kg)</th>
-          <th scope="col" class="num">Est. 1RM (kg)</th>
+          <th scope="col" class="num">{% translate "Set" %}</th>
+          <th scope="col" class="num">{% translate "Weight (kg)" %}</th>
+          <th scope="col" class="num">{% translate "Reps" %}</th>
+          <th scope="col" class="num">{% translate "RPE" %}</th>
+          <th scope="col" class="num">{% translate "Volume (kg)" %}</th>
+          <th scope="col" class="num">{% translate "Est. 1RM (kg)" %}</th>
         </tr>
       </thead>
       {% for group in session.sets_by_exercise %}
@@ -113,7 +113,7 @@
         <tr class="set-group">
           <th scope="rowgroup" colspan="6">
             {{ group.exercise.name }}
-            <span class="set-group-count">{{ group.sets|length }} set{{ group.sets|length|pluralize }}</span>
+            <span class="set-group-count">{% blocktranslate trimmed count n=group.sets|length %}{{ n }} set{% plural %}{{ n }} sets{% endblocktranslate %}</span>
           </th>
         </tr>
         {% for item in group.sets %}
@@ -134,10 +134,10 @@
     {% csrf_token %}
     {% if request.GET.confirm_delete == session.id|stringformat:"s" %}
     <input type="hidden" name="confirm" value="1">
-    <button class="btn btn-danger btn-sm" type="submit">Really delete this session (no undo)</button>
-    <a class="btn btn-ghost btn-sm" href="{% url 'sessions' %}">Cancel</a>
+    <button class="btn btn-danger btn-sm" type="submit">{% translate "Really delete this session (no undo)" %}</button>
+    <a class="btn btn-ghost btn-sm" href="{% url 'sessions' %}">{% translate "Cancel" %}</a>
     {% else %}
-    <button class="btn btn-danger btn-sm" type="submit">Delete this session</button>
+    <button class="btn btn-danger btn-sm" type="submit">{% translate "Delete this session" %}</button>
     {% endif %}
   </form>
 </details>
@@ -150,19 +150,18 @@
 {% if total_sessions %}
 <div class="danger-zone" data-delete-zone>
   <div>
-    <h2>Delete all sessions</h2>
+    <h2>{% translate "Delete all sessions" %}</h2>
     <p class="muted small">
-      Removes all {{ total_sessions }} session{{ total_sessions|pluralize }} and their sets.
-      Muscle-group corrections and API tokens are kept.
+      {% blocktranslate trimmed count n=total_sessions %}Removes all {{ n }} session and their sets. Muscle-group corrections and API tokens are kept.{% plural %}Removes all {{ n }} sessions and their sets. Muscle-group corrections and API tokens are kept.{% endblocktranslate %}
     </p>
   </div>
   {% if request.GET.delete != "1" %}
-  <a class="btn btn-danger" href="?delete=1" data-delete-start>Delete all sessions</a>
+  <a class="btn btn-danger" href="?delete=1" data-delete-start>{% translate "Delete all sessions" %}</a>
   {% endif %}
   <form class="danger-confirm" method="post" action="{% url 'delete_sessions' %}"{% if request.GET.delete != "1" %} hidden{% endif %} data-delete-form>
     {% csrf_token %}
-    <button class="btn btn-danger" type="submit">Really delete {{ total_sessions }} session{{ total_sessions|pluralize }}</button>
-    <a class="btn btn-ghost" href="{% url 'sessions' %}">Cancel</a>
+    <button class="btn btn-danger" type="submit">{% blocktranslate trimmed count n=total_sessions %}Really delete {{ n }} session{% plural %}Really delete {{ n }} sessions{% endblocktranslate %}</button>
+    <a class="btn btn-ghost" href="{% url 'sessions' %}">{% translate "Cancel" %}</a>
   </form>
 </div>
 {% endif %}

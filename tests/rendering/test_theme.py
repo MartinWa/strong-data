@@ -88,11 +88,19 @@ def test_the_toggle_is_hidden_until_javascript_can_drive_it(client):
 
     assert re.search(
         r'<button class="theme-toggle" type="button" data-theme-toggle '
-        r'aria-pressed="false" hidden>',
+        r'aria-pressed="false" data-label-dark="Switch to dark theme" '
+        r'data-label-light="Switch to light theme" hidden>',
         content,
     )
     assert ">Dark theme</span>" in content
     assert 'src="/static/workouts/theme.js"' in content
+
+
+def test_the_tooltip_label_comes_from_the_rendered_page():
+    script = read_static("workouts/theme.js")
+
+    assert "button.title = dark ? button.dataset.labelLight : button.dataset.labelDark;" in script
+    assert "Switch to" not in script
 
 
 @pytest.mark.django_db
@@ -127,3 +135,27 @@ def test_each_theme_has_its_own_icon_and_only_one_is_shown():
     assert ".theme-icon-moon {\n  display: none;\n}" in css
     assert ':root[data-theme="dark"] .theme-icon-sun {\n  display: none;\n}' in css
     assert ':root[data-theme="dark"] .theme-icon-moon {\n  display: block;\n}' in css
+
+
+def test_the_account_panel_degrades_to_links_in_flow_without_the_popover_api():
+    css = read_static("workouts/app.css")
+
+    assert ".account-toggle {\n  display: none;\n}" in css
+    assert "@supports selector(:popover-open)" in css
+    assert css.index("@supports selector(:popover-open)") < css.index(
+        ".account-menu .logout {\n    margin: 0.5rem 0 0;\n  }"
+    )
+    assert ".account-toggle[data-disclosure] {\n  display: inline-flex;\n}" in css
+    assert ".account-menu[hidden] {\n  display: none;\n}" in css
+    assert "  .account-menu[popover]:not(:popover-open) {\n    display: none;\n  }" in css
+
+
+def test_the_account_panel_wires_its_own_disclosure_when_popover_is_missing():
+    script = read_static("workouts/account.js")
+
+    assert 'typeof panel.showPopover === "function"' in script
+    assert "toggle.popoverTargetElement === panel" in script
+    assert 'panel.removeAttribute("popover")' in script
+    assert 'toggle.setAttribute("data-disclosure", "")' in script
+    assert 'toggle.setAttribute("aria-expanded", open ? "true" : "false")' in script
+    assert 'event.key !== "Escape"' in script

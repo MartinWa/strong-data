@@ -1,11 +1,14 @@
 import calendar
 import math
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.db.models import Max, Min
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import number_format
+from django.utils.translation import gettext, gettext_lazy, ngettext
 
 from api.contract import MAX_RANGE_DAYS
 from api.queries import (
@@ -27,11 +30,11 @@ from .models import Exercise, WorkoutSession
 RANGE_KEYS = ("4w", "12w", "6m", "1y", "all")
 DEFAULT_RANGE = "12w"
 RANGE_LABELS = {
-    "4w": "4 weeks",
-    "12w": "12 weeks",
-    "6m": "6 months",
-    "1y": "1 year",
-    "all": "All time",
+    "4w": gettext_lazy("4 weeks"),
+    "12w": gettext_lazy("12 weeks"),
+    "6m": gettext_lazy("6 months"),
+    "1y": gettext_lazy("1 year"),
+    "all": gettext_lazy("All time"),
 }
 METRIC_KEYS = ("volume", "sessions", "time")
 DEFAULT_METRIC = "volume"
@@ -41,18 +44,44 @@ METRIC_SERIES = {
     "time": "training-time",
 }
 METRIC_LABELS = {
-    "volume": "Volume",
-    "sessions": "Sessions",
-    "time": "Hours",
+    "volume": gettext_lazy("Volume"),
+    "sessions": gettext_lazy("Sessions"),
+    "time": gettext_lazy("Hours"),
 }
 METRIC_UNITS = {
     "volume": "t",
     "sessions": "",
     "time": "h",
 }
-WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-BUCKET_NOUNS = {"day": "day", "week": "week", "month": "month", "year": "year"}
+WEEKDAYS = (
+    gettext_lazy("Mon"),
+    gettext_lazy("Tue"),
+    gettext_lazy("Wed"),
+    gettext_lazy("Thu"),
+    gettext_lazy("Fri"),
+    gettext_lazy("Sat"),
+    gettext_lazy("Sun"),
+)
+MONTHS = (
+    gettext_lazy("Jan"),
+    gettext_lazy("Feb"),
+    gettext_lazy("Mar"),
+    gettext_lazy("Apr"),
+    gettext_lazy("May"),
+    gettext_lazy("Jun"),
+    gettext_lazy("Jul"),
+    gettext_lazy("Aug"),
+    gettext_lazy("Sep"),
+    gettext_lazy("Oct"),
+    gettext_lazy("Nov"),
+    gettext_lazy("Dec"),
+)
+BUCKET_NOUNS = {
+    "day": gettext_lazy("day"),
+    "week": gettext_lazy("week"),
+    "month": gettext_lazy("month"),
+    "year": gettext_lazy("year"),
+}
 HEATMAP_DAYS = 364
 MAX_BARS = 7
 CHART_WIDTH = 720
@@ -115,12 +144,21 @@ def shift_years(value, years):
 
 def period_label(start, end):
     if start is None:
-        return RANGE_LABELS["all"]
+        return str(RANGE_LABELS["all"])
     left = f"{start.day} {MONTHS[start.month - 1]}"
     right = f"{end.day} {MONTHS[end.month - 1]}"
     if start.year == end.year:
-        return f"{left} – {right} {end.year}"
-    return f"{left} {start.year} – {right} {end.year}"
+        return gettext("%(from)s – %(to)s %(year)s") % {
+            "from": left,
+            "to": right,
+            "year": end.year,
+        }
+    return gettext("%(from)s %(from_year)s – %(to)s %(to_year)s") % {
+        "from": left,
+        "from_year": start.year,
+        "to": right,
+        "to_year": end.year,
+    }
 
 
 def short_date(value):
@@ -148,9 +186,13 @@ def partial_buckets(start, end, bucket):
         in_progress = final > end >= current
         partial = days < total
         if in_progress:
-            note = "in progress"
+            note = gettext("in progress")
         elif partial:
-            note = f"partial {BUCKET_NOUNS[bucket]}, {days} of {total} days"
+            note = gettext("partial %(label)s, %(days)s of %(total)s days") % {
+                "label": BUCKET_NOUNS[bucket],
+                "days": days,
+                "total": total,
+            }
         else:
             note = ""
         info[current] = {
@@ -266,7 +308,9 @@ def _round_coord(value):
 
 
 def _tick_label(value, unit):
-    text = str(int(value)) if value == int(value) else f"{value:g}"
+    number = Decimal(f"{value:g}")
+    places = max(0, -number.as_tuple().exponent)
+    text = number_format(number, decimal_pos=places)
     return f"{text}{unit}" if unit else text
 
 
@@ -282,7 +326,11 @@ def _full_bucket_label(value, bucket):
     if bucket == "day":
         return short_date(value)
     if bucket == "week":
-        return f"Week of {value.day} {MONTHS[value.month - 1]} {value.year}"
+        return gettext("Week of %(day)s %(month)s %(year)s") % {
+            "day": value.day,
+            "month": MONTHS[value.month - 1],
+            "year": value.year,
+        }
     if bucket == "month":
         return f"{MONTHS[value.month - 1]} {value.year}"
     return str(value.year)
@@ -457,77 +505,96 @@ def delta(current, previous, *, absolute=False, suffix="", comparison=""):
     if absolute:
         change = current - previous
         if change > 0:
-            text = f"+{change:.1f}{suffix}"
+            text = f"+{_rate(change)}{suffix}"
             direction = "up"
         elif change < 0:
-            text = f"−{abs(change):.1f}{suffix}"
+            text = f"−{_rate(abs(change))}{suffix}"
             direction = "down"
         else:
             text = "—"
             direction = "flat"
         spoken = (
-            f"up {abs(change):.1f}{suffix}"
+            gettext("up %(value)s") % {"value": f"{_rate(abs(change))}{suffix}"}
             if change > 0
-            else f"down {abs(change):.1f}{suffix}"
+            else gettext("down %(value)s") % {"value": f"{_rate(abs(change))}{suffix}"}
             if change < 0
-            else "unchanged"
+            else gettext("unchanged")
         )
-        return {"text": text, "class": direction, "aria": f"{spoken} versus {comparison}"}
+        return {
+            "text": text,
+            "class": direction,
+            "aria": gettext("%(change)s versus %(comparison)s")
+            % {"change": spoken, "comparison": comparison},
+        }
     if previous == 0:
         return {
             "text": "—",
             "class": "flat",
-            "aria": f"no value in {comparison} to compare",
+            "aria": gettext("no value in %(comparison)s to compare") % {"comparison": comparison},
         }
     change = (current - previous) / previous * 100
     percent = round(abs(change))
     if change > 0:
         text = f"↑ {percent}%"
         direction = "up"
-        spoken = f"up {percent} percent"
+        spoken = gettext("up %(percent)s percent") % {"percent": percent}
     elif change < 0:
         text = f"↓ {percent}%"
         direction = "down"
-        spoken = f"down {percent} percent"
+        spoken = gettext("down %(percent)s percent") % {"percent": percent}
     else:
         text = "—"
         direction = "flat"
-        spoken = "unchanged"
-    return {"text": text, "class": direction, "aria": f"{spoken} versus {comparison}"}
+        spoken = gettext("unchanged")
+    return {
+        "text": text,
+        "class": direction,
+        "aria": gettext("%(change)s versus %(comparison)s")
+        % {"change": spoken, "comparison": comparison},
+    }
 
 
 def format_tonnes(kg):
-    return f"{float(kg) / 1000:.1f} t"
+    return f"{number_format(round(float(kg) / 1000, 1), decimal_pos=1)} t"
 
 
 def format_hours(hours):
-    return f"{float(hours):.1f} h"
+    return f"{number_format(round(float(hours), 1), decimal_pos=1)} h"
 
 
 def format_kg(kg):
-    return f"{float(kg):.1f} kg"
+    return f"{number_format(round(float(kg), 1), decimal_pos=1)} kg"
 
 
 def format_int(value):
-    return str(int(value))
+    return number_format(int(value))
+
+
+def _rate(value):
+    return number_format(round(float(value), 1), decimal_pos=1)
+
+
+PER_WEEK = gettext_lazy("/wk")
 
 
 def _last_session_text(last, today):
     if last is None:
-        return "no sessions yet"
+        return gettext("no sessions yet")
     days = (today - last).days
     if days <= 0:
-        return "last session today"
+        return gettext("last session today")
     if days == 1:
-        return "last session yesterday"
-    return f"last session {days} days ago"
+        return gettext("last session yesterday")
+    return ngettext("last session %(days)s day ago", "last session %(days)s days ago", days) % {
+        "days": days
+    }
 
 
 def _kpi_cards(summary, previous, comparison):
     cards = [
         {
             "key": "sessions",
-            "label": "Sessions",
+            "label": gettext("Sessions"),
             "value": format_int(summary["sessions"]),
             "delta": delta(
                 summary["sessions"],
@@ -537,7 +604,7 @@ def _kpi_cards(summary, previous, comparison):
         },
         {
             "key": "volume",
-            "label": "Volume",
+            "label": gettext("Volume"),
             "value": format_tonnes(summary["volume_kg"]),
             "delta": delta(
                 summary["volume_kg"],
@@ -547,7 +614,7 @@ def _kpi_cards(summary, previous, comparison):
         },
         {
             "key": "hours",
-            "label": "Training time",
+            "label": gettext("Training time"),
             "value": format_hours(summary["hours"]),
             "delta": delta(
                 summary["hours"],
@@ -557,7 +624,7 @@ def _kpi_cards(summary, previous, comparison):
         },
         {
             "key": "sets",
-            "label": "Sets",
+            "label": gettext("Sets"),
             "value": format_int(summary["sets"]),
             "delta": delta(
                 summary["sets"],
@@ -567,13 +634,13 @@ def _kpi_cards(summary, previous, comparison):
         },
         {
             "key": "per-week",
-            "label": "Per week",
-            "value": f"{summary['sessions_per_week']:.1f}",
+            "label": gettext("Per week"),
+            "value": _rate(summary["sessions_per_week"]),
             "delta": delta(
                 summary["sessions_per_week"],
                 previous["sessions_per_week"] if previous else None,
                 absolute=True,
-                suffix="/wk",
+                suffix=str(PER_WEEK),
                 comparison=comparison,
             ),
         },
@@ -637,7 +704,14 @@ def _training_load(user, resolved, metric, program):
         bucket=bucket,
         multi_year=multi_year,
         value_text=value_text,
-        aria_label=(f"{METRIC_LABELS[metric]} per {BUCKET_NOUNS[bucket]} from {resolved['label']}"),
+        aria_label=(
+            gettext("%(metric)s per %(bucket)s from %(period)s")
+            % {
+                "metric": METRIC_LABELS[metric],
+                "bucket": BUCKET_NOUNS[bucket],
+                "period": resolved["label"],
+            }
+        ),
     )
     return {
         "metric": metric,
@@ -646,7 +720,9 @@ def _training_load(user, resolved, metric, program):
         "has_moving_average": moving_average and chart["has_line"],
         "empty": chart["empty"],
         "empty_text": (
-            "No volume in this period." if metric == "volume" else "No training in this period."
+            gettext("No volume in this period.")
+            if metric == "volume"
+            else gettext("No training in this period.")
         ),
     }
 
@@ -671,6 +747,7 @@ def muscle_totals_card(user, start, end, program):
             displayed = displayed + [
                 {
                     "key": "Other",
+                    "label": gettext("Other"),
                     "sets": tail_sets,
                     "volume_kg": round(tail_volume, 2),
                     "sessions": None,
@@ -683,6 +760,7 @@ def muscle_totals_card(user, start, end, program):
         items.append(
             {
                 "key": row["key"],
+                "label": row.get("label", row["key"]),
                 "sets": row["sets"],
                 "volume": format_tonnes(row["volume_kg"]),
                 "share": share,
@@ -726,9 +804,11 @@ def _consistency_card(user, start, end, today, program):
             if not active:
                 title = ""
             elif count == 0:
-                title = f"{short_date(day)}: no training"
+                title = gettext("%(date)s: no training") % {"date": short_date(day)}
             else:
-                title = f"{short_date(day)}: {count} session{'s' if count != 1 else ''}"
+                title = ngettext(
+                    "%(date)s: %(count)s session", "%(date)s: %(count)s sessions", count
+                ) % {"date": short_date(day), "count": count}
             cells.append(
                 {
                     "date": day,
@@ -763,10 +843,10 @@ def _consistency_card(user, start, end, today, program):
     weekday_rows = breakdown_data(user, "weekday", start, end, 7, program)["items"]
     busiest = max((row["sessions"] for row in weekday_rows), default=0)
     weekday_items = []
-    for row in weekday_rows:
+    for row, day_label in zip(weekday_rows, WEEKDAYS, strict=True):
         weekday_items.append(
             {
-                "key": row["key"][:3],
+                "key": day_label,
                 "sessions": row["sessions"],
                 "sets": row["sets"],
                 "volume": format_tonnes(row["volume_kg"]),
@@ -800,9 +880,9 @@ def _best_lifts(user, start, end, program, kind, params):
             value = f"{row['value']} reps"
             detail = f"{set_date.day} {MONTHS[set_date.month - 1]}"
         if row["is_personal_best"]:
-            badge = {"text": "NEW PR", "class": "badge-success"}
+            badge = {"text": gettext("NEW PR"), "class": "badge-success"}
         elif row["previous_value"] is None:
-            badge = {"text": "First recorded", "class": "badge"}
+            badge = {"text": gettext("First recorded"), "class": "badge"}
         else:
             badge = None
         items.append(
@@ -858,9 +938,10 @@ def _yearly_card(user, today, program, requested_year):
         x_ticks=_month_tick_positions(focus),
         y_unit=" t",
         aria_label=(
-            "Cumulative volume for " + ", ".join(str(year) for year in sorted(drawn, reverse=True))
+            gettext("Cumulative volume for %(years)s")
+            % {"years": ", ".join(str(year) for year in sorted(drawn, reverse=True))}
             if drawn
-            else "Cumulative volume"
+            else gettext("Cumulative volume")
         ),
     )
 
@@ -908,7 +989,9 @@ def _yearly_card(user, today, program, requested_year):
             "can_project": can_project,
             "projected": format_tonnes(pace["projected"]["volume_kg"]) if can_project else None,
             "needed_per_week": (
-                format_tonnes(pace["needed_per_week"]["volume_kg"]) + "/wk" if can_project else None
+                format_tonnes(pace["needed_per_week"]["volume_kg"]) + str(PER_WEEK)
+                if can_project
+                else None
             ),
         }
     elif focus in by_year:
@@ -922,7 +1005,7 @@ def _yearly_card(user, today, program, requested_year):
                 delta(
                     current["volume_kg"],
                     previous["volume_kg"],
-                    comparison=f"the previous full year ({focus - 1})",
+                    comparison=gettext("the previous full year (%(year)s)") % {"year": focus - 1},
                 )
                 if previous
                 else None
@@ -990,9 +1073,9 @@ def build_report(user, params, today):
         else None
     )
     comparison = (
-        f"the previous {RANGE_LABELS[resolved['key']]}"
+        gettext("the previous %(range)s") % {"range": RANGE_LABELS[resolved["key"]]}
         if previous_window
-        else "the previous period"
+        else gettext("the previous period")
     )
     context.update(
         {
@@ -1034,6 +1117,7 @@ def build_exercise_report(user, name, params, today):
     uses_1rm = any(item["best_est_1rm_kg"] is not None for item in items)
     value_key = "best_est_1rm_kg" if uses_1rm else "max_reps"
     unit = " kg" if uses_1rm else " reps"
+    metric_label = gettext("Estimated 1RM") if uses_1rm else gettext("Max reps")
     points = [
         (index, item[value_key]) for index, item in enumerate(items) if item[value_key] is not None
     ]
@@ -1047,9 +1131,8 @@ def build_exercise_report(user, name, params, today):
         x_max=max(len(items) - 1, 1),
         x_ticks=x_ticks,
         y_unit=unit,
-        aria_label=(
-            f"{'Estimated 1RM' if uses_1rm else 'Max reps'} for {name} from {resolved['label']}"
-        ),
+        aria_label=gettext("%(metric)s for %(exercise)s from %(period)s")
+        % {"metric": metric_label, "exercise": name, "period": resolved["label"]},
     )
     table_rows = [
         {
@@ -1096,7 +1179,7 @@ def build_exercise_report(user, name, params, today):
             {"key": key, "label": RANGE_LABELS[key], "current": key == parsed["range"]}
             for key in RANGE_KEYS
         ],
-        "metric_label": "Estimated 1RM" if uses_1rm else "Max reps",
+        "metric_label": metric_label,
         "chart": chart,
         "has_points": bool(items),
         "table_rows": table_rows,

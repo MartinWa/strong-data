@@ -4,13 +4,14 @@ from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from api.contract import MAX_RANGE_DAYS
 from api.queries import summary_data
 from workouts.models import Exercise, ExerciseMeta, WorkoutSession, WorkoutSet
 from workouts.reports import (
     METRIC_SERIES,
+    PER_WEEK,
     axis_ticks,
     bar_chart,
     build_exercise_report,
@@ -148,6 +149,23 @@ def test_nice_max_uses_the_documented_steps():
 def test_axis_ticks_are_zero_half_and_max():
     ticks = axis_ticks(20, "t")
     assert [tick["label"] for tick in ticks] == ["0t", "10t", "20t"]
+
+
+def test_axis_ticks_keep_a_small_scale_apart_instead_of_rounding_to_zero():
+    ticks = axis_ticks(0.001, "t")
+    labels = [tick["label"] for tick in ticks]
+
+    assert labels == ["0t", "0.0005t", "0.001t"]
+    assert len(set(labels)) == len(labels)
+
+
+def test_a_weekly_rate_delta_follows_the_language(settings):
+    with translation.override("sv"):
+        weekly = delta(0.72, 0.62, absolute=True, suffix=str(PER_WEEK), comparison="fyra veckor")
+
+    assert weekly["text"] == "+0,1/v"
+    assert weekly["class"] == "up"
+    assert "0,1/v" in weekly["aria"]
 
 
 def test_bar_chart_marks_partial_bars_and_stays_finite():

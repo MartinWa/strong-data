@@ -43,6 +43,7 @@ ENV PATH=/state/venv/bin:$PATH \
     STRONG_DEBUG=true \
     STRONG_DB_PATH=/state/development/strong.sqlite3 \
     STRONG_STATIC_ROOT=/state/staticfiles \
+    STRONG_LOCALE_DIR=/state/locale \
     TMPDIR=/state/tmp \
     RUFF_CACHE_DIR=/state/ruff-cache \
     PYTEST_ADDOPTS="-o cache_dir=/state/pytest-cache" \
@@ -51,7 +52,7 @@ COPY tools/dev_entrypoint.py /usr/local/bin/strong-data-dev.py
 COPY . /app
 USER 1000:1000
 ENTRYPOINT ["/usr/local/bin/python", "/usr/local/bin/strong-data-dev.py"]
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000"]
+CMD ["sh", "-c", "python tools/compile_translations.py --output /state/locale && python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000"]
 
 # A plain build produces the production image.
 FROM runtime-base AS production
@@ -66,8 +67,15 @@ COPY api /app/api
 COPY parsing /app/parsing
 COPY workouts /app/workouts
 COPY templates /app/templates
+COPY locale /app/locale
 COPY LICENSE NOTICE /app/
-COPY tools/__init__.py tools/check_production.py tools/healthcheck.py tools/serve.py /app/tools/
+COPY tools/__init__.py tools/check_production.py tools/compile_translations.py \
+    tools/healthcheck.py tools/serve.py /app/tools/
+# The catalogue is compiled here, and only here, so the image carries the .mo
+# file the running process reads; a host-generated copy is excluded from the
+# build context.
+RUN STRONG_SECRET_KEY=synthetic-build-key-never-for-runtime-000000000000 \
+    python tools/compile_translations.py
 RUN STRONG_SECRET_KEY=synthetic-build-key-never-for-runtime-000000000000 \
     python manage.py collectstatic --noinput
 USER 1000:1000
