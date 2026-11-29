@@ -160,9 +160,46 @@ def discard_stash(stash_id: str) -> None:
         path.unlink(missing_ok=True)
 
 
+def migrate_legacy_staging() -> int:
+    """Move staged files written before the staged/ subdirectory existed.
+
+    A staged upload is always an id with both a ``.csv`` and a ``.json``, so the
+    pair is the signature that identifies our files; a single look-alike file at
+    the root belongs to the operator and is left alone.
+    """
+    root = pending_dir()
+    if not root.is_dir():
+        return 0
+    try:
+        entries = list(root.iterdir())
+    except OSError:
+        return 0
+    paired = {}
+    for path in entries:
+        if is_staged_file(path):
+            paired.setdefault(path.stem, set()).add(path.suffix)
+    moved = 0
+    for stem, suffixes in paired.items():
+        if suffixes != STAGED_SUFFIXES:
+            continue
+        for suffix in sorted(suffixes):
+            source = root / f"{stem}{suffix}"
+            target = staged_dir() / source.name
+            try:
+                if target.exists():
+                    continue
+                _make_private(staged_dir())
+                source.replace(target)
+                moved += 1
+            except OSError:
+                continue
+    return moved
+
+
 def purge_stale(
     ttl_seconds: int = PENDING_TTL_SECONDS, undo_ttl_seconds: int = UNDO_TTL_SECONDS
 ) -> int:
+    migrate_legacy_staging()
     try:
         entries = list(staged_dir().iterdir())
     except OSError:

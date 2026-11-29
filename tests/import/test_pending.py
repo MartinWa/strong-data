@@ -464,3 +464,49 @@ def test_summarize_counts_every_warning_but_caps_the_listed_lines():
     assert len(group["rows"]) == pending.WARNING_ROW_LIMIT
     assert group["rows"][0] == 2
     assert group["hidden_rows"] == 30 - pending.WARNING_ROW_LIMIT
+
+
+def test_legacy_staged_files_are_moved_into_the_staged_directory(pending_root):
+    pending_root.mkdir(parents=True)
+    legacy = pending_root / f"{IMPORT_ID}.csv"
+    legacy.write_text("Date,Workout Name\n", encoding="utf-8")
+    (pending_root / f"{IMPORT_ID}.json").write_text("{}", encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 2
+
+    assert not legacy.exists()
+    assert (pending.staged_dir() / f"{IMPORT_ID}.csv").is_file()
+    assert (pending.staged_dir() / f"{IMPORT_ID}.json").is_file()
+
+
+def test_a_single_look_alike_file_at_the_root_is_not_migrated(pending_root):
+    pending_root.mkdir(parents=True)
+    lone = pending_root / f"{IMPORT_ID}.csv"
+    lone.write_text("Date,Workout Name\n", encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert lone.is_file()
+
+
+def test_a_migrated_legacy_file_expires_with_the_rest(pending_root):
+    pending_root.mkdir(parents=True)
+    expired = time.time() - pending.PENDING_TTL_SECONDS - 60
+    for suffix in ("csv", "json"):
+        legacy = pending_root / f"{IMPORT_ID}.{suffix}"
+        legacy.write_text("{}", encoding="utf-8")
+        os.utime(legacy, (expired, expired))
+
+    assert pending.purge_stale() == 2
+
+    assert list(pending.staged_dir().iterdir()) == []
+
+
+def test_migration_leaves_unrelated_files_at_the_root(pending_root):
+    pending_root.mkdir(parents=True)
+    unrelated = pending_root / "strong-workout-export.csv"
+    unrelated.write_text("Date,Workout Name\n", encoding="utf-8")
+
+    assert pending.migrate_legacy_staging() == 0
+
+    assert unrelated.is_file()

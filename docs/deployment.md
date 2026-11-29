@@ -358,6 +358,13 @@ so anything else you keep there (a database, its sidecars, an export you dropped
 by hand) is never read or deleted. Within them it only removes names it created
 itself: `<import id>.csv`, `<import id>.json` and `undo/<stash id>.json`.
 
+Upgrading from a release that staged uploads directly in `STRONG_PENDING_DIR` moves
+those files into `staged/` on the first sweep: a staged upload is an id with both a
+`.csv` and a `.json`, and only such pairs are adopted. Anything else that release
+left in the directory stays where it is and is never touched. If you had a
+persistent pending directory, check it once after upgrading and delete whatever you
+no longer need: `docker compose exec strong-data ls -la /app/data/pending`.
+
 Set `STRONG_PENDING_SWEEP_SECONDS=0` to disable the thread and sweep yourself:
 
 ```sh

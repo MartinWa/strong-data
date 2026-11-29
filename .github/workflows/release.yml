@@ -91,8 +91,11 @@ jobs:
           if ! index_json=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --raw 2>&1); then
             fail "the tag $VERSION exists but its index cannot be read: $index_json"
           fi
-          index_digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest.Digest}}' 2>/dev/null | tr -d '"')
-          [ -n "$index_digest" ] || fail "the index digest of $VERSION cannot be resolved"
+          if ! index_raw=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest.Digest}}' 2> "$RUNNER_TEMP/digest-error"); then
+            fail "the index digest of $VERSION cannot be resolved: $(cat "$RUNNER_TEMP/digest-error")"
+          fi
+          index_digest=$(printf '%s' "$index_raw" | tr -d '"')
+          [ -n "$index_digest" ] || fail "the index digest of $VERSION is empty"
           amd64_digest=$(printf '%s' "$index_json" | jq -r '[.manifests[] | select(.platform.os=="linux" and .platform.architecture=="amd64")][0].digest // empty')
           arm64_digest=$(printf '%s' "$index_json" | jq -r '[.manifests[] | select(.platform.os=="linux" and .platform.architecture=="arm64")][0].digest // empty')
           attestations() {
@@ -125,7 +128,17 @@ jobs:
           fi
           latest_digest=""
           if [ "$latest_tag" = "$VERSION" ]; then
-            latest_digest=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Manifest.Digest}}' 2>/dev/null | tr -d '"')
+            # A release can exist before :latest does, because the run that created
+            # it may have stopped before advancing the pointer. That state is
+            # recoverable below, so a confirmed missing tag is not an error here
+            # while any other failure to read it still is.
+            if ! latest_raw=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Manifest.Digest}}' 2> "$RUNNER_TEMP/latest-image-error"); then
+              grep -Eq 'not found|manifest unknown|no such manifest' "$RUNNER_TEMP/latest-image-error" \
+                || fail "cannot read the latest image tag of $package: $(cat "$RUNNER_TEMP/latest-image-error")"
+              latest_digest=""
+            else
+              latest_digest=$(printf '%s' "$latest_raw" | tr -d '"')
+            fi
           fi
           complete=true
           [ "${provenance:-0}" -gt 0 ] || complete=false
