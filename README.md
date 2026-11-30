@@ -44,7 +44,7 @@ records, muscle-group corrections and a token-authenticated API.
 
 ![The sessions page: a push workout expanded, with one table per exercise](docs/images/sessions.png)
 
-**Reports** turn the stored history into totals, load, muscle balance, consistency, records and a yearly comparison — [Reports](docs/usage.md#reports).
+**Reports** turn the stored history into totals, load, muscle balance, consistency, records and a yearly comparison, split into five sections you switch between — [Reports](docs/usage.md#reports).
 
 ![The reports page: headline totals, training load, muscle balance, consistency, records and the yearly comparison](docs/images/reports.png)
 

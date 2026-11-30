@@ -156,14 +156,49 @@ the API show the same numbers.
 
 ![The reports page: headline totals, training load, muscle balance, consistency, records and the yearly comparison](images/reports.png)
 
+### Sections
+
+The report is split into five sections, one URL each, switched with the pill nav
+under the page heading. The current section is highlighted and marked as the
+current page for screen readers, and every pill carries the range, metric,
+program and focus year, so switching a section never loses the filters.
+
+| Section | URL | What it holds |
+| --- | --- | --- |
+| Overview | `/reports/` | Headline totals and one card per section below |
+| Time | `/reports/time/` | Workouts per week and this year vs previous |
+| Progress | `/reports/progress/` | Set progress and training load |
+| Balance | `/reports/balance/` | Muscle balance and consistency |
+| Records | `/reports/records/` | Best lifts & PRs |
+
+The overview repeats the headline totals and then one card for each of the other
+four sections: its name links to the section, a headline fact gives the number
+that section is about (the focus year's workouts, the number of exercises with
+sets and the biggest gain, the muscle group with the largest share of sets, the
+new PRs or the best lift), and one muted line adds the detail. Those numbers come
+from the same queries as the section pages, so the overview and the detail never
+disagree, and each section page only runs the queries its own cards need.
+
 ### Range and filters
 
-The range chips select `4 weeks`, `12 weeks`, `6 months`, `1 year` or `All time`
-(the default is 12 weeks). The program dropdown narrows every block to one stored
-program; *All programs* clears it. Both survive the training-load switch and the
-focus year, and the whole state is in the URL, so a view can be bookmarked. No
-JavaScript is needed: the program form has an *Apply* button, which the browser
-script hides when it is available so changing the dropdown applies at once.
+The range chips select `Last 7 days`, `30 days`, `90 days`, `1 year`, `All time`
+or `Custom` (the default is 90 days). The program dropdown narrows every block to
+one stored program; *All programs* clears it. Both survive the training-load
+switch, the focus year and a section change, and the whole state is in the URL,
+so a view can be bookmarked. No JavaScript is needed: the program form has an
+*Apply* button, which the browser script hides when it is available so changing
+the dropdown applies at once.
+
+*Custom* opens a small date picker from the chip. Both dates are inclusive, and
+the end is clamped to today, so a window that runs into the future stops at
+today. When the dates cannot be used, the page shows the 90-day default with a
+notice naming the reason, marks the 90-day chip as the current one, and keeps the
+dates you typed in the picker so you can correct them: a missing or unreadable
+date, *From* after *To*, or a start in the future says *From has to be on or
+before To and not in the future*, and a window longer than the
+[five-year limit](api.md#validation-guardrails) says *That window is longer than
+the five-year limit*. When the window does apply, the chip also names the period
+it resolved to. Choosing any other chip drops the dates.
 
 Ranges are exact, not rounded to whole weeks or months. A week or month that only
 partly overlaps the range is drawn dimmer and marked *partial* (or *in progress*
@@ -172,6 +207,17 @@ is fetched one calendar year at a time, so it works for histories longer than th
 [five-year limit](api.md#validation-guardrails).
 
 ### Blocks
+
+Each block below sits on its own section.
+
+#### Overview
+
+- **Headline totals** — sessions, volume in tonnes, training time, sets and
+  sessions per week for the selected window, each compared with the immediately
+  preceding window of the same length. A percentage against a zero previous value
+  is shown as `—`; *All time* has no comparison.
+
+#### Time
 
 - **Workouts per week** — one bar per ISO week of the focus year, picked with the
   year chips in the card head. Switching year, range, metric or program keeps the
@@ -194,10 +240,9 @@ is fetched one calendar year at a time, so it works for histories longer than th
   year; the projection is withheld until at least four weeks of the year have
   elapsed. An earlier focus year is a full year with its own total and change, and
   no projection.
-- **Headline totals** — sessions, volume in tonnes, training time, sets and
-  sessions per week for the selected window, each compared with the immediately
-  preceding window of the same length. A percentage against a zero previous value
-  is shown as `—`; *All time* has no comparison.
+
+#### Progress
+
 - **Set progress** — one row per exercise with sets in the period: sessions and
   sets, the heaviest set of the period with its date, the change from the first
   session to the last, when the set last changed and in which direction, and the
@@ -208,6 +253,9 @@ is fetched one calendar year at a time, so it works for histories longer than th
 - **Training load** — volume, sessions or hours per week or month. Weekly ranges
   with at least eight buckets add a four-bucket moving average. *Show the numbers*
   repeats the same data as a table.
+
+#### Balance
+
 - **Muscle balance** — share of sets per muscle group, using your corrections.
   The top eight groups are shown and the tail is folded into `Other`, together
   with any exercise that has no mapping. The bar is the share of sets and the
@@ -215,10 +263,16 @@ is fetched one calendar year at a time, so it works for histories longer than th
 - **Consistency** — a calendar heatmap of sessions per day (capped at 53 weeks,
   with the current streak and the number of distinct training days), plus sessions
   per weekday. Hover a cell for its date and count; both have a text table.
+
+#### Records
+
 - **Best lifts & PRs** — the best estimated 1RM per exercise for strength and the
   best reps for bodyweight, top six of each. `NEW PR` means the range's best
   strictly beats everything before `start`; a first record says *First recorded*;
-  a tie is neither. Each row opens the exercise report.
+  a tie is neither. Each row opens the exercise report. Going back from an
+  exercise report returns to the overview with the same range, metric, program
+  and focus year.
+
 ### Definitions
 
 Volume is the stored set volume (`weight_kg * reps`), so a bodyweight set adds no

@@ -1,0 +1,44 @@
+{% load i18n %}
+<div class="report-grid">
+  <section class="card report-card">
+    <div class="card-head">
+      <h2>{% translate "Best lifts & PRs" %}</h2>
+      <span class="segmented segmented-sm" role="group" aria-label="{% translate 'Record kind' %}">
+        {% for option in record_options %}
+        <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{{ option.url }}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
+        {% endfor %}
+      </span>
+    </div>
+    {% if kind == "bodyweight" %}
+    {% if best_lifts.bodyweight.items %}
+    <ul class="record-list">
+      {% for row in best_lifts.bodyweight.items %}
+      <li class="record-row">
+        <a class="record-name" href="{{ row.url }}">{{ row.exercise }}</a>
+        <span class="record-value">{{ row.value }}</span>
+        {% if row.badge %}<span class="badge {{ row.badge.class }}">{{ row.badge.text }}</span>{% endif %}
+        <span class="record-detail muted small">{{ row.detail }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted small">{% translate "No bodyweight sets in this period." %}</p>
+    {% endif %}
+    {% else %}
+    {% if best_lifts.strength.items %}
+    <ul class="record-list">
+      {% for row in best_lifts.strength.items %}
+      <li class="record-row">
+        <a class="record-name" href="{{ row.url }}">{{ row.exercise }}</a>
+        <span class="record-value">{{ row.value }}</span>
+        {% if row.badge %}<span class="badge {{ row.badge.class }}">{{ row.badge.text }}</span>{% endif %}
+        <span class="record-detail muted small">{{ row.detail }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted small">{% translate "No weighted sets in this period." %}</p>
+    {% endif %}
+    {% endif %}
+  </section>
+</div>

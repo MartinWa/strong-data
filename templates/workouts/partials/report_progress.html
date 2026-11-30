@@ -1,0 +1,68 @@
+{% load i18n %}
+<section class="card report-card">
+  <div class="card-head">
+    <h2>{% translate "Set progress" %}</h2>
+    <span class="muted small">{% translate "Best set (weight × reps) per exercise" %}</span>
+  </div>
+  {% if set_progress.has_rows %}
+  <div class="table-wrap table-tall">
+    <table class="table">
+      <caption class="visually-hidden">{% blocktranslate trimmed with period=period_label %}Best set per exercise in {{ period }}{% endblocktranslate %}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Exercise" %}</th>
+          <th scope="col" class="num">{% translate "Sessions" %}</th>
+          <th scope="col" class="num">{% translate "Sets" %}</th>
+          <th scope="col" class="num">{% translate "Best set" %}</th>
+          <th scope="col">{% translate "Change" %}</th>
+          <th scope="col">{% translate "Last change" %}</th>
+          <th scope="col" class="num">{% translate "Best 1RM" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in set_progress.rows %}
+        <tr>
+          <th scope="row"><a href="{{ row.url }}">{{ row.exercise }}</a> <span class="muted small">{{ row.muscle_group }}</span></th>
+          <td class="num">{{ row.sessions }}</td>
+          <td class="num">{{ row.sets }}</td>
+          <td class="num">{{ row.best }} <span class="muted small">{{ row.best_date }}</span></td>
+          <td>{% if row.change %}<span class="delta delta-{{ row.change.class }}"><span aria-hidden="true">{{ row.change.text }}</span><span class="visually-hidden">{{ row.change.aria }}</span></span>{% else %}—{% endif %}</td>
+          <td>{% if row.last_change %}<span aria-hidden="true">{% if row.last_change.direction == "up" %}↑{% else %}↓{% endif %}</span> {{ row.last_change.date }} <span class="muted small">{{ row.last_change.ago }}</span>{% else %}—{% endif %}</td>
+          <td class="num">{{ row.best_1rm }}{% if row.best_1rm_date %} <span class="muted small">{{ row.best_1rm_date }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{% translate "No sets in this period." %}</p>
+  {% endif %}
+</section>
+
+<section class="card report-card">
+  <div class="card-head">
+    <h2>{% translate "Training load" %}</h2>
+    <span class="muted small">{% translate "Tonnage per training day" %}</span>
+  </div>
+  {% if training_load.empty %}<p class="notice">{{ training_load.empty_text }}</p>{% endif %}
+  <div class="chart-wrap">
+    {% include "workouts/partials/report_chart.html" with chart=training_load.chart %}
+  </div>
+  {% if training_load.has_moving_average %}<p class="chart-note">{% translate "Line: 4-period moving average." %}</p>{% endif %}
+  <details class="data-table" data-print-open>
+    <summary>{% translate "Show the numbers" %}</summary>
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="visually-hidden">{% blocktranslate trimmed with period=period_label %}Tonnage per training day from {{ period }}{% endblocktranslate %}</caption>
+        <thead>
+          <tr><th scope="col">{% translate "Date" %}</th><th scope="col" class="num">{% translate "Volume" %}</th></tr>
+        </thead>
+        <tbody>
+          {% for row in training_load.rows %}
+          <tr><td>{{ row.date }}</td><td class="num">{{ row.text }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>

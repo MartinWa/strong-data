@@ -8,35 +8,24 @@
 {% endblock %}
 {% block content %}
 <div class="page-head report-head">
-  <p class="report-back"><a href="{{ reports_url }}">← {% translate "Reports" %}</a></p>
   <h1>{{ exercise }}</h1>
   <p class="lede">{{ period_label }} · {{ metric_label }}</p>
 </div>
 
-<form class="report-toolbar filters" method="get" action="{% url 'report_exercise' name=exercise %}" data-filter-form>
-  <div class="report-toolbar-range">
-    <span class="segmented" role="group" aria-label="{% translate 'Date range' %}">
-      {% for option in range_options %}
-      <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{% querystring range=option.key %}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
-      {% endfor %}
-    </span>
-  </div>
-  <div class="filters-field">
-    <label for="report-program">{% translate "Program" %}</label>
-    <select id="report-program" name="program">
-      <option value="">{% translate "All programs" %}</option>
-      {% for item in programs %}
-      <option value="{{ item }}"{% if item == selected_program %} selected{% endif %}>{{ item }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <input type="hidden" name="range" value="{{ range_key }}">
-  <input type="hidden" name="metric" value="{{ metric }}">
-  {% if requested_year %}<input type="hidden" name="year" value="{{ requested_year }}">{% endif %}
-  <div class="filters-actions">
-    <button class="btn btn-primary btn-sm" type="submit">{% translate "Apply" %}</button>
-  </div>
-</form>
+{% include "workouts/partials/report_nav.html" %}
+
+{% include "workouts/partials/report_toolbar.html" %}
+
+{% if exercise_options|length > 1 %}
+<nav class="report-nav report-nav-exercises" aria-label="{% translate 'Exercises' %}">
+  <p class="small muted">{% translate "Exercises" %}</p>
+  <span class="segmented segmented-sm" role="group" aria-label="{% translate 'Exercises' %}">
+    {% for option in exercise_options %}
+    <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{{ option.url }}"{% if option.current %} aria-current="page"{% endif %}>{{ option.exercise }}</a>
+    {% endfor %}
+  </span>
+</nav>
+{% endif %}
 
 {% if not has_points %}
 <div class="notice report-notice">

@@ -1,0 +1,28 @@
+{% load i18n %}
+<div class="report-grid">
+  <section class="card report-card">
+    <div class="card-head"><h2>{% translate "Muscle balance" %}</h2><span class="muted small">{% translate "Share of sets" %}</span></div>
+    {% if muscle.total_sets %}
+    <div class="muscle-share-chart">
+      <div class="muscle-share-bar" role="img" aria-label="{{ muscle.aria_label }}">
+        {% for row in muscle.items %}
+        <span class="muscle-segment" style="width: {{ row.width }}%; background: {{ row.color }}"></span>
+        {% endfor %}
+      </div>
+      <ul class="muscle-legend">
+        {% for row in muscle.items %}
+        <li class="muscle-row">
+          <span class="muscle-swatch" style="background: {{ row.color }}"></span>
+          <span class="muscle-name">{{ row.label }}</span>
+          <span class="muscle-share">{{ row.share }}%</span>
+          <span class="muscle-sets">{% blocktranslate count n=row.sets %}{{ n }} set{% plural %}{{ n }} sets{% endblocktranslate %}</span>
+          <span class="muscle-volume muted small">{{ row.volume }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% else %}
+    <p class="muted">{% translate "No sets in this period." %}</p>
+    {% endif %}
+  </section>
+</div>

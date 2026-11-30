@@ -133,7 +133,7 @@ needs a restart and no rebuild, and the checkout itself is never written to.
 
 The reports page renders the same query layer as the API (`api/queries.py`), so a
 new number belongs there and is covered by the parity suite. The benchmark tool
-builds a synthetic dataset and times each block and the full page:
+builds a synthetic dataset and times each query block and each report section:
 
 ```sh
 uv run python tools/benchmark_reports.py
@@ -141,8 +141,9 @@ uv run python tools/benchmark_reports.py --json
 ```
 
 It uses a temporary SQLite database, needs no private data, and enforces the
-reference budget (2.5 s for the full page, 1.0 s for any single block) unless
-`--budget 0 --block-budget 0` is passed. CI runs the small-fixture correctness and
+reference budget (2.5 s for any report section page, 1.0 s for any single block)
+unless `--budget 0 --block-budget 0` is passed. Each section is timed for the
+default range and for all time. CI runs the small-fixture correctness and
 query-count checks and does not run the benchmark.
 
 Reference dataset: 2,000 sessions, 60,000 sets and ten years on the Linux
@@ -159,11 +160,24 @@ recorded timings are:
 | Consistency card, all time | 0.030 |
 | Personal bests, all time | 0.179 |
 | Yearly totals | 0.022 |
-| Full page, 12 weeks | 0.577 |
-| Full page, all time | 0.665 |
+
+The report is five section pages, so the tool reports one line per section. A run
+on a Windows development host with the same dataset:
+
+| Section page | 90 days | All time |
+| --- | --- | --- |
+| Overview | 0.538 | 1.117 |
+| Time | 0.088 | 0.089 |
+| Progress | 0.066 | 0.853 |
+| Balance | 0.069 | 0.259 |
+| Records | 0.239 | 0.305 |
+
+The overview is the summary page: its four highlight cards read the same queries
+as the section pages they link to, so it stays the heaviest page while each
+section page only builds its own cards.
 
 Re-run the tool after changing an aggregate; a block that regresses past 1.0 s, or
-a page past 2.5 s, blocks release.
+a section page past 2.5 s, blocks release.
 
 ## Optional parity check
 

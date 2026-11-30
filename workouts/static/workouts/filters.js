@@ -1,4 +1,12 @@
 (function () {
+  document.querySelectorAll("[popovertarget]").forEach(function (trigger) {
+    const panel = document.getElementById(trigger.getAttribute("popovertarget"));
+    if (!panel) return;
+    panel.addEventListener("toggle", function (event) {
+      trigger.setAttribute("aria-expanded", event.newState === "open" ? "true" : "false");
+    });
+  });
+
   const form = document.querySelector("[data-filter-form]");
   if (!form) return;
 

@@ -1,0 +1,97 @@
+{% load i18n %}
+<div class="stat-grid report-kpis">
+  {% for card in kpis %}
+  <div class="stat">
+    <span class="stat-label">{{ card.label }}</span>
+    <span class="stat-value">{{ card.value }}</span>
+    {% if card.delta %}
+    <span class="delta delta-{{ card.delta.class }}">
+      <span aria-hidden="true">{{ card.delta.text }}</span>
+      <span class="visually-hidden">{{ card.delta.aria }}</span>
+    </span>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="report-grid">
+  <section class="card report-card">
+    <div class="card-head">
+      <h2>{% translate "This year vs previous" %}</h2>
+    </div>
+    {% if yearly.has_data %}
+    <div class="chart-wrap">
+      {% include "workouts/partials/report_chart.html" with chart=yearly.chart %}
+    </div>
+    {% if yearly.drawn|length > 1 %}
+    <ul class="chart-legend">
+      {% for year in yearly.drawn %}
+      <li><span class="legend-swatch series-{{ forloop.counter }}"></span>{{ year }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <dl class="year-foot">
+      <div><dt>{% translate "Year to date" %}</dt><dd>{{ yearly.footer.ytd }}</dd></div>
+      <div><dt>{% translate "Same point last year" %}</dt><dd>{{ yearly.footer.last_year }}</dd></div>
+      {% if yearly.footer.can_project %}
+      <div><dt>{% translate "Projected year end" %}</dt><dd>{{ yearly.footer.projected }}</dd></div>
+      <div><dt>{% translate "Needed per week" %}</dt><dd>{{ yearly.footer.needed_per_week }}</dd></div>
+      {% else %}
+      <div class="year-foot-note"><dt>{% translate "Projection" %}</dt><dd>{% translate "Not enough of the year has elapsed to project." %}</dd></div>
+      {% endif %}
+    </dl>
+    <details class="data-table" data-print-open>
+      <summary>{% translate "Yearly totals" %}</summary>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="visually-hidden">{% translate "Yearly totals" %}</caption>
+          <thead><tr><th scope="col">{% translate "Year" %}</th><th scope="col" class="num">{% translate "Sessions" %}</th><th scope="col" class="num">{% translate "Sets" %}</th><th scope="col" class="num">{% translate "Volume" %}</th><th scope="col" class="num">{% translate "Hours" %}</th></tr></thead>
+          <tbody>
+            {% for row in yearly.totals_rows %}
+            <tr><td>{{ row.year }}</td><td class="num">{{ row.sessions }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.volume }}</td><td class="num">{{ row.hours }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% if yearly.month_rows %}
+    <details class="data-table" data-print-open>
+      <summary>{% translate "Cumulative volume by month" %}</summary>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="visually-hidden">{% translate "Cumulative volume at each month end" %}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{% translate "Month" %}</th>
+              {% for year in yearly.month_years %}<th scope="col" class="num">{{ year }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in yearly.month_rows %}
+            <tr>
+              <td>{{ row.month }}</td>
+              {% for cell in row.cells %}<td class="num">{{ cell.value }}</td>{% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+    {% else %}
+    <p class="muted">{% translate "No completed training years to compare yet." %}</p>
+    {% endif %}
+  </section>
+</div>
+
+<div class="report-grid report-grid-2x2">
+  {% for item in overview_highlights %}
+  <section class="card report-card">
+    <div class="card-head">
+      <h2><a href="{{ item.url }}">{{ item.label }}</a></h2>
+    </div>
+    <p class="report-fact">{{ item.fact }}</p>
+    {% if item.detail %}<p class="small muted">{{ item.detail }}</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>

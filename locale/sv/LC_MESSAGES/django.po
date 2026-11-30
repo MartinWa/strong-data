@@ -26,6 +26,14 @@ msgid_plural "%(count)s exercises"
 msgstr[0] "%(count)s övning"
 msgstr[1] "%(count)s övningar"
 
+msgid "%(count)s exercises with sets"
+msgstr "%(count)s övningar med set"
+
+msgid "%(count)s new PR"
+msgid_plural "%(count)s new PRs"
+msgstr[0] "%(count)s nytt PR"
+msgstr[1] "%(count)s nya PR"
+
 msgid "%(count)s rep"
 msgid_plural "%(count)s reps"
 msgstr[0] "%(count)s rep"
@@ -80,25 +88,19 @@ msgstr "%(from)s %(from_year)s – %(to)s %(to_year)s"
 msgid "%(from)s – %(to)s %(year)s"
 msgstr "%(from)s – %(to)s %(year)s"
 
+msgid "%(group)s %(share)s percent"
+msgstr "%(group)s %(share)s procent"
+
+msgid "%(group)s leads with %(share)s%% of sets"
+msgstr "%(group)s leder med %(share)s%% av seten"
+
 msgid "%(metric)s for %(exercise)s from %(period)s"
 msgstr "%(metric)s för %(exercise)s från %(period)s"
-
-msgid "%(metric)s per %(bucket)s for %(period)s"
-msgstr "%(metric)s per %(bucket)s för %(period)s"
-
-msgid "%(metric)s per %(bucket)s from %(period)s"
-msgstr "%(metric)s per %(bucket)s från %(period)s"
 
 msgid "%(n)s exercise"
 msgid_plural "%(n)s exercises"
 msgstr[0] "%(n)s övning"
 msgstr[1] "%(n)s övningar"
-
-msgid "%(n)s further groups folded into Other"
-msgstr "%(n)s grupper till har samlats i Övrigt"
-
-msgid "%(n)s groups"
-msgstr "%(n)s grupper"
 
 msgid "%(n)s row"
 msgid_plural "%(n)s rows"
@@ -151,10 +153,16 @@ msgstr[1] ""
 msgid "%(name)s was already revoked."
 msgstr "%(name)s var redan återkallad."
 
+msgid "%(per_week)s per week"
+msgstr "%(per_week)s per vecka"
+
 msgid "%(period)s · %(n)s session · %(last)s"
 msgid_plural "%(period)s · %(n)s sessions · %(last)s"
 msgstr[0] "%(period)s · %(n)s pass · %(last)s"
 msgstr[1] "%(period)s · %(n)s pass · %(last)s"
+
+msgid "%(sessions)s workouts in %(period)s"
+msgstr "%(sessions)s pass under %(period)s"
 
 msgid "%(workout)s on %(date)s: %(n)s set"
 msgid_plural "%(workout)s on %(date)s: %(n)s sets"
@@ -167,17 +175,17 @@ msgstr "/v"
 msgid "1 year"
 msgstr "1 år"
 
-msgid "12 weeks"
-msgstr "12 veckor"
-
 msgid "1RM (kg)"
 msgstr "1RM (kg)"
 
-msgid "4 weeks"
-msgstr "4 veckor"
+msgid "30 days"
+msgstr "30 dagar"
 
-msgid "6 months"
-msgstr "6 månader"
+msgid "7 days"
+msgstr "7 dagar"
+
+msgid "90 days"
+msgstr "90 dagar"
 
 msgid ""
 "<strong>%(n)s</strong> training day · current streak %(current)s · longest "
@@ -230,6 +238,9 @@ msgstr "apr"
 
 msgid "Aug"
 msgstr "aug"
+
+msgid "Balance"
+msgstr "Balans"
 
 msgid "Best 1RM"
 msgstr "Bästa 1RM"
@@ -381,6 +392,9 @@ msgstr "Kumulativ volym per månad"
 msgid "Cumulative volume for %(years)s"
 msgstr "Kumulativ volym för %(years)s"
 
+msgid "Custom"
+msgstr "Anpassat"
+
 msgid "Custom groups"
 msgstr "Anpassade grupper"
 
@@ -499,17 +513,18 @@ msgstr "Filtrera pass"
 msgid "First recorded"
 msgstr "Första noteringen"
 
-msgid "Focus year"
-msgstr "Fokusår"
-
 msgid "Fri"
 msgstr "fre"
 
 msgid "From"
 msgstr "Från"
 
-msgid "Full year volume"
-msgstr "Volym hela året"
+msgid ""
+"From has to be on or before To and not in the future, so this shows "
+"%(period)s."
+msgstr ""
+"Från måste vara före eller samma dag som Till och inte i framtiden, så det "
+"här visar %(period)s."
 
 msgid "Go to sessions"
 msgstr "Gå till passen"
@@ -612,6 +627,12 @@ msgstr "jun"
 
 msgid "Language"
 msgstr "Språk"
+
+msgid "largest gain %(exercise)s, %(change)s"
+msgstr "största ökningen %(exercise)s, %(change)s"
+
+msgid "Last 7 days"
+msgstr "Senaste 7 dagarna"
 
 msgid "Last change"
 msgstr "Senaste ändring"
@@ -739,6 +760,9 @@ msgstr "Inga övningar importerade än."
 msgid "No exercises match “%(query)s”."
 msgstr "Inga övningar matchar ”%(query)s”."
 
+msgid "No new PRs in this period."
+msgstr "Inga nya PR under perioden."
+
 msgid "No sessions in %(period)s for %(program)s."
 msgstr "Inga pass i %(period)s för %(program)s."
 
@@ -787,9 +811,6 @@ msgstr "För lite av året har gått för att göra en prognos."
 msgid "Not found"
 msgstr "Hittades inte"
 
-msgid "Note"
-msgstr "Anteckning"
-
 msgid ""
 "Nothing has been written yet. Check the summary and the warnings, then "
 "confirm at the bottom of the page."
@@ -830,6 +851,9 @@ msgstr "Valfritt. Token slutar fungera efter den här tidpunkten."
 msgid "Other"
 msgstr "Övrigt"
 
+msgid "Overview"
+msgstr "Översikt"
+
 msgid "Page %(number)s"
 msgstr "Sida %(number)s"
 
@@ -851,9 +875,6 @@ msgstr "Lösenord"
 
 msgid "Per week"
 msgstr "Per vecka"
-
-msgid "Period"
-msgstr "Period"
 
 msgid "Pick from the list"
 msgstr "Välj från listan"
@@ -882,6 +903,9 @@ msgstr "Program"
 msgid "Program %(program)s"
 msgstr "Program %(program)s"
 
+msgid "Progress"
+msgstr "Framsteg"
+
 msgid "Projected year end"
 msgstr "Prognos för helåret"
 
@@ -905,6 +929,9 @@ msgstr "Nyligen raderade pass"
 msgid "Record kind"
 msgstr "Typ av rekord"
 
+msgid "Records"
+msgstr "Rekord"
+
 msgid "Records by reps"
 msgstr "Rekord per reps"
 
@@ -926,6 +953,9 @@ msgstr[0] ""
 msgstr[1] ""
 "Raderar alla %(n)s pass och deras set. Muskelgruppskorrigeringar och API-"
 "token behålls."
+
+msgid "Report sections"
+msgstr "Rapportavsnitt"
 
 msgid "Reports"
 msgstr "Rapporter"
@@ -1034,6 +1064,9 @@ msgstr "Set"
 msgid "Share of sets"
 msgstr "Andel set"
 
+msgid "Share of sets per muscle group: %(shares)s"
+msgstr "Andel set per muskelgrupp: %(shares)s"
+
 msgid "Show all time"
 msgstr "Visa allt"
 
@@ -1092,6 +1125,9 @@ msgstr "Den gruppen kan inte raderas."
 msgid "That token was not found."
 msgstr "Token hittades inte."
 
+msgid "That window is longer than the five-year limit, so this shows %(period)s."
+msgstr "Det intervallet är längre än femårsgränsen, så det här visar %(period)s."
+
 msgid ""
 "The best set at each rep count in this period, not the most recent set."
 msgstr ""
@@ -1116,6 +1152,9 @@ msgstr ""
 "De första %(shown)s av %(total)s set, senaste passet först och grupperade "
 "per övning. Bekräftar du importeras alla."
 
+msgid "the first session in this period"
+msgstr "det första passet i perioden"
+
 msgid ""
 "The JSON API is read-only and authenticated with a bearer token. Only a hash"
 " and an 8-character prefix are stored."
@@ -1123,14 +1162,8 @@ msgstr ""
 "JSON-API:et är skrivskyddat och autentiseras med en bearer-token. Endast en "
 "hash och ett 8 tecken långt prefix sparas."
 
-msgid "the first session in this period"
-msgstr "det första passet i perioden"
-
 msgid "the previous %(range)s"
 msgstr "föregående %(range)s"
-
-msgid "the previous full year (%(year)s)"
-msgstr "föregående helår (%(year)s)"
 
 msgid "the previous period"
 msgstr "föregående period"
@@ -1213,6 +1246,12 @@ msgstr "i dag"
 msgid "Tokens"
 msgstr "Token"
 
+msgid "Tonnage per training day"
+msgstr "Tonnage per träningsdag"
+
+msgid "Tonnage per training day from %(period)s"
+msgstr "Tonnage per träningsdag från %(period)s"
+
 msgid "Top weight"
 msgstr "Tyngsta vikt"
 
@@ -1227,9 +1266,6 @@ msgstr "Träningsvärmekarta för %(period)s"
 
 msgid "Training load"
 msgstr "Träningsbelastning"
-
-msgid "Training load metric"
-msgstr "Mått för träningsbelastning"
 
 msgid "Training time"
 msgstr "Träningstid"
@@ -1266,12 +1302,6 @@ msgstr "Upp till 10 MB. Inget skrivs förrän du bekräftar på nästa sida."
 
 msgid "Update available"
 msgstr "Uppdatering tillgänglig"
-
-msgid "Value"
-msgstr "Värde"
-
-msgid "Versus the year before"
-msgstr "Mot året innan"
 
 msgid "Volume"
 msgstr "Volym"
@@ -1312,17 +1342,11 @@ msgstr "Pass eller övning"
 msgid "Workouts"
 msgstr "Pass"
 
-msgid "Workouts by year"
-msgstr "Pass per år"
-
-msgid "Workouts in the year"
-msgstr "Pass under året"
-
 msgid "Workouts per week"
 msgstr "Pass per vecka"
 
-msgid "Workouts per week in %(year)s"
-msgstr "Pass per vecka i %(year)s"
+msgid "Workouts per week from %(period)s"
+msgstr "Pass per vecka från %(period)s"
 
 msgid "year"
 msgstr "år"
@@ -1349,4 +1373,3 @@ msgstr ""
 
 msgid "Your tokens"
 msgstr "Dina token"
-

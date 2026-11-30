@@ -380,10 +380,34 @@ def sessions(request):
     )
 
 
+def _render_report(request, section):
+    context = build_report(request.user, request.GET, timezone.localdate(), section=section)
+    return render(request, "workouts/reports.html", context)
+
+
 @login_required
 def reports(request):
-    context = build_report(request.user, request.GET, timezone.localdate())
-    return render(request, "workouts/reports.html", context)
+    return _render_report(request, "overview")
+
+
+@login_required
+def report_time(request):
+    return _render_report(request, "time")
+
+
+@login_required
+def report_progress(request):
+    return _render_report(request, "progress")
+
+
+@login_required
+def report_balance(request):
+    return _render_report(request, "balance")
+
+
+@login_required
+def report_records(request):
+    return _render_report(request, "records")
 
 
 @login_required

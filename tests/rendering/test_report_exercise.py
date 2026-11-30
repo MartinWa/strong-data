@@ -95,6 +95,24 @@ def test_range_and_program_carry_over_with_an_accessible_state(client, weighted_
     assert 'type="submit">Apply' in content
 
 
+def test_the_drill_down_shares_the_toolbar_and_posts_back_to_itself(client, weighted_user):
+    client.force_login(weighted_user)
+    response = client.get(
+        reverse("report_exercise", kwargs={"name": "Bench Press (Barbell)"})
+        + "?range=custom&from=2025-01-01&to=2025-01-31"
+    )
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert (
+        'class="report-toolbar filters" method="get" '
+        'action="/reports/exercise/Bench%20Press%20(Barbell)/" data-filter-form' in content
+    )
+    assert 'id="custom-range-popover"' in content
+    assert "Custom · 1 Jan – 31 Jan 2025" in content
+    assert 'id="range-from" type="date" name="from" value="2025-01-01"' in content
+    assert response.context["range"]["key"] == "custom"
+
+
 def test_per_session_table_sits_beside_the_line_chart(client, weighted_user):
     client.force_login(weighted_user)
     content = client.get(
@@ -120,7 +138,7 @@ def test_exercise_with_no_sets_in_range_shows_a_message_not_a_404(client, weight
     client.force_login(weighted_user)
     response = client.get(
         reverse("report_exercise", kwargs={"name": "Seated Row (Cable)"})
-        + "?range=4w&program=Push%20Day"
+        + "?range=30d&program=Push%20Day"
     )
     assert response.status_code == 200
     content = response.content.decode()
@@ -130,35 +148,41 @@ def test_exercise_with_no_sets_in_range_shows_a_message_not_a_404(client, weight
 
 def test_report_links_lead_to_the_drill_down(client, weighted_user):
     client.force_login(weighted_user)
-    content = client.get(reverse("reports") + "?range=all").content.decode()
+    content = client.get(reverse("report_records") + "?range=all").content.decode()
     assert (
-        'href="/reports/exercise/Bench%20Press%20(Barbell)/?range=all&amp;metric=volume"' in content
+        'href="/reports/exercise/Bench%20Press%20(Barbell)/?range=all&amp;section=records"'
+        in content
+    )
+    progress = client.get(reverse("report_progress") + "?range=all").content.decode()
+    assert (
+        'href="/reports/exercise/Bench%20Press%20(Barbell)/?range=all&amp;section=progress"'
+        in progress
     )
     response = client.get("/reports/exercise/Bench%20Press%20(Barbell)/?range=all")
     assert response.status_code == 200
 
 
-def test_drill_down_preserves_filters_in_both_directions(client, weighted_user):
+def test_drill_down_preserves_filters_and_the_originating_section(client, weighted_user):
     client.force_login(weighted_user)
-    response = client.get(reverse("reports") + "?range=all&metric=time&program=Push%20Day")
+    response = client.get(
+        reverse("report_records") + "?range=all&kind=bodyweight&program=Push%20Day"
+    )
     links = [item["url"] for item in response.context["best_lifts"]["strength"]["items"]]
     assert links
+    assert "range=all" in links[0]
+    assert "program=Push+Day" in links[0]
+    assert "kind=bodyweight" in links[0]
+    assert "section=records" in links[0]
 
     drill = client.get(links[0])
     assert drill.status_code == 200
     assert drill.context["range_key"] == "all"
     assert drill.context["selected_program"] == "Push Day"
-    assert "range=all" in drill.context["reports_url"]
-    assert "metric=time" in drill.context["reports_url"]
-    assert "program=Push+Day" in drill.context["reports_url"]
     content = drill.content.decode()
-    assert 'href="/reports/?range=all&amp;metric=time&amp;program=Push+Day"' in content
-    assert 'name="metric" value="time"' in content
-
-    back = client.get(drill.context["reports_url"])
-    assert back.context["range_key"] == "all"
-    assert back.context["metric"] == "time"
-    assert back.context["selected_program"] == "Push Day"
+    nav = content.split('<nav class="report-nav"', 1)[1].split("</nav>", 1)[0]
+    assert 'aria-current="page">Records<' in nav
+    assert 'href="/reports/progress/?range=all&amp;program=Push+Day&amp;kind=bodyweight"' in nav
+    assert "← Reports" not in content
 
 
 def test_single_session_chart_draws_a_marker(client, db):
@@ -170,7 +194,7 @@ def test_single_session_chart_draws_a_marker(client, db):
     client.force_login(user)
 
     response = client.get(
-        reverse("report_exercise", kwargs={"name": "Bench Press (Barbell)"}) + "?range=4w"
+        reverse("report_exercise", kwargs={"name": "Bench Press (Barbell)"}) + "?range=30d"
     )
     assert response.status_code == 200
     assert response.context["chart"]["lines"][0]["dots"]

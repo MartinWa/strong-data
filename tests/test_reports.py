@@ -10,13 +10,18 @@ from api.contract import MAX_RANGE_DAYS
 from api.queries import summary_data
 from workouts.models import Exercise, ExerciseMeta, WorkoutSession, WorkoutSet
 from workouts.reports import (
-    METRIC_SERIES,
     PER_WEEK,
+    RANGE_COMPARISON_LABELS,
+    RANGE_DAYS,
+    RANGE_KEYS,
+    RANGE_LABELS,
+    RECORD_KINDS,
     axis_ticks,
     bar_chart,
     build_exercise_report,
     build_report,
     delta,
+    filtered_url,
     line_chart,
     muscle_totals_card,
     nice_max,
@@ -29,39 +34,103 @@ from workouts.reports import (
     shift_months,
     shift_years,
     training_streaks,
+    week_slots,
 )
 
 TODAY = date(2026, 8, 31)
 
 
-def test_unknown_range_and_metric_fall_back_to_defaults():
+def test_unknown_range_and_kind_fall_back_to_defaults():
     resolved = resolve_range("nope", TODAY, date(2024, 1, 15))
-    assert resolved["key"] == "12w"
+    assert resolved["key"] == "90d"
     assert resolved["bucket"] == "week"
-    assert resolved["start"] == TODAY - timedelta(days=83)
+    assert resolved["start"] == TODAY - timedelta(days=89)
     assert resolved["end"] == TODAY
+
+    params = parse_report_params({"range": "nope", "kind": "nope"})
+    assert params["range"] == "90d"
+    assert params["kind"] == "strength"
+
+
+def test_removed_year_and_metric_parameters_are_ignored():
+    params = parse_report_params({"range": "30d", "year": "2025", "metric": "time"})
+    assert "year" not in params
+    assert "metric" not in params
+    assert params["range"] == "30d"
 
 
 def test_week_ranges_have_equal_previous_windows():
-    for key, days in (("4w", 28), ("12w", 84)):
+    for key, days in (("7d", 7), ("30d", 30), ("90d", 90)):
         resolved = resolve_range(key, TODAY, None)
         assert (resolved["end"] - resolved["start"]).days + 1 == days
+        assert resolved["start"] == TODAY - timedelta(days=days - 1)
+        assert resolved["bucket"] == "week"
+        assert resolved["key"] == key
         previous = resolved["previous"]
         assert previous["end"] == resolved["start"] - timedelta(days=1)
         assert (previous["end"] - previous["start"]).days + 1 == days
 
 
-def test_six_month_range_clamps_month_ends_and_shifts_one_day():
-    resolved = resolve_range("6m", TODAY, None)
+def test_custom_range_uses_the_dates_it_is_given():
+    resolved = resolve_range(
+        "custom", TODAY, date(2024, 1, 15), date(2026, 3, 1), date(2026, 4, 15)
+    )
+    assert resolved["key"] == "custom"
     assert resolved["start"] == date(2026, 3, 1)
+    assert resolved["end"] == date(2026, 4, 15)
     assert resolved["bucket"] == "week"
+    assert resolved["label"] == "1 Mar – 15 Apr 2026"
+    previous = resolved["previous"]
+    assert previous["end"] == date(2026, 2, 28)
+    assert previous["start"] == date(2026, 1, 14)
+    assert (previous["end"] - previous["start"]).days + 1 == 46
+    assert resolved["partial"]
 
-    february_end = resolve_range("6m", date(2026, 8, 29), None)
-    assert february_end["start"] == date(2026, 3, 1)
 
-    clamped = resolve_range("6m", date(2026, 8, 31), None)
-    assert clamped["start"] == date(2026, 3, 1)
-    assert shift_months(date(2026, 8, 31), -6) == date(2026, 2, 28)
+def test_custom_range_falls_back_when_dates_are_missing_or_reversed():
+    for date_from, date_to in (
+        (None, date(2026, 4, 15)),
+        (date(2026, 3, 1), None),
+        (None, None),
+        (date(2026, 4, 15), date(2026, 3, 1)),
+    ):
+        resolved = resolve_range("custom", TODAY, None, date_from, date_to)
+        assert resolved["key"] == "90d"
+        assert resolved["start"] == TODAY - timedelta(days=89)
+        assert resolved["fallback"] == "invalid"
+
+
+def test_custom_range_ends_today_and_falls_back_when_it_starts_after_it():
+    resolved = resolve_range("custom", TODAY, None, date(2026, 8, 1), TODAY + timedelta(days=45))
+    assert resolved["end"] == TODAY
+    assert resolved["start"] == date(2026, 8, 1)
+
+    later = resolve_range(
+        "custom", TODAY, None, TODAY + timedelta(days=1), TODAY + timedelta(days=9)
+    )
+    assert later["key"] == "90d"
+    assert later["fallback"] == "invalid"
+
+
+def test_custom_range_without_a_previous_window_keeps_none():
+    resolved = resolve_range("custom", TODAY, None, date.min, date.min + timedelta(days=3))
+    assert resolved["start"] == date.min
+    assert resolved["previous"] is None
+
+
+def test_custom_range_longer_than_the_contract_falls_back_to_the_default():
+    resolved = resolve_range("custom", TODAY, None, date(1990, 1, 1), TODAY)
+    assert resolved["key"] == "90d"
+    assert resolved["start"] == TODAY - timedelta(days=89)
+    assert resolved["bucket"] == "week"
+    assert resolved["fallback"] == "too_long"
+
+    at_limit = TODAY - timedelta(days=MAX_RANGE_DAYS - 1)
+    allowed = resolve_range("custom", TODAY, None, at_limit, TODAY)
+    assert allowed["key"] == "custom"
+    assert allowed["start"] == at_limit
+    assert "fallback" not in allowed
+    assert len(allowed["partial"]) <= MAX_RANGE_DAYS
 
 
 def test_year_range_clamps_leap_day_and_uses_months():
@@ -77,6 +146,78 @@ def test_all_range_starts_at_the_first_month_and_has_no_previous():
     assert resolved["end"] == TODAY
     assert resolved["bucket"] == "month"
     assert resolved["previous"] is None
+
+
+def test_range_keys_and_labels_come_from_the_chip_set():
+    assert RANGE_KEYS == ("7d", "30d", "90d", "1y", "all", "custom")
+    assert [str(RANGE_LABELS[key]) for key in RANGE_KEYS] == [
+        "Last 7 days",
+        "30 days",
+        "90 days",
+        "1 year",
+        "All time",
+        "Custom",
+    ]
+    assert RANGE_DAYS == {"7d": 7, "30d": 30, "90d": 90, "1y": 365}
+    assert [str(RANGE_COMPARISON_LABELS[key]) for key in ("7d", "30d", "90d", "1y")] == [
+        "7 days",
+        "30 days",
+        "90 days",
+        "1 year",
+    ]
+
+
+def test_parse_report_params_reads_iso_dates():
+    params = parse_report_params({"from": "2026-03-01", "to": "2026-04-15"})
+    assert (params["from"], params["to"]) == (date(2026, 3, 1), date(2026, 4, 15))
+    assert parse_report_params({"from": "2026-13-01"})["from"] is None
+    assert parse_report_params({"to": "nonsense"})["to"] is None
+    assert parse_report_params({}) == {
+        "range": "90d",
+        "program": "",
+        "kind": "strength",
+        "section": "",
+        "from": None,
+        "to": None,
+    }
+    assert parse_report_params({"section": "records"})["section"] == "records"
+    assert parse_report_params({"section": "nope"})["section"] == ""
+
+
+def test_custom_ranges_are_capped_at_the_contract_limit():
+    too_long = resolve_range("custom", TODAY, None, date(1990, 1, 1), TODAY)
+    assert too_long["key"] == "90d"
+    assert too_long["fallback"] == "too_long"
+    assert len(too_long["partial"]) == 14
+
+    allowed = resolve_range(
+        "custom", TODAY, None, TODAY - timedelta(days=MAX_RANGE_DAYS - 1), TODAY
+    )
+    assert allowed["key"] == "custom"
+    assert len(allowed["partial"]) <= MAX_RANGE_DAYS
+
+
+def test_filtered_url_carries_the_dates_only_for_a_custom_range():
+    custom = parse_report_params(
+        {
+            "range": "custom",
+            "from": "2026-03-01",
+            "to": "2026-04-15",
+            "program": "Push Day",
+            "kind": "bodyweight",
+        }
+    )
+    assert filtered_url("/reports/time/", custom) == (
+        "/reports/time/?range=custom&program=Push+Day&kind=bodyweight&from=2026-03-01&to=2026-04-15"
+    )
+
+    dated = parse_report_params({"range": "30d", "from": "2026-03-01", "to": "2026-04-15"})
+    assert filtered_url("/reports/", dated) == "/reports/?range=30d"
+
+    extra = parse_report_params({"range": "90d", "kind": "strength"})
+    assert filtered_url("/reports/records/", extra, {"section": "records"}) == (
+        "/reports/records/?range=90d&section=records"
+    )
 
 
 def test_all_range_without_sessions_has_no_start():
@@ -235,12 +376,8 @@ def test_training_streaks_count_consecutive_days_and_hide_stale_current_runs():
     }
 
 
-def test_metric_mapping_is_one_dictionary():
-    assert METRIC_SERIES == {
-        "volume": "volume",
-        "sessions": "sessions",
-        "time": "training-time",
-    }
+def test_record_kinds_come_from_one_dictionary():
+    assert RECORD_KINDS == ("strength", "bodyweight")
 
 
 def make_user(username="report-user"):
@@ -391,7 +528,8 @@ def make_large_muscle_fixture(user):
 
 
 @pytest.mark.django_db
-def test_muscle_card_keeps_a_high_set_bodyweight_group_and_folds_the_tail():
+@pytest.mark.django_db
+def test_muscle_card_lists_every_group_without_folding():
     from workouts.reports import muscle_totals
 
     user = make_user()
@@ -404,10 +542,29 @@ def test_muscle_card_keeps_a_high_set_bodyweight_group_and_folds_the_tail():
     card = muscle_totals_card(user, None, None, None)
     assert card["items"][0]["key"] == "Bodyweight"
     assert card["items"][0]["sets"] == 100
-    assert len(card["items"]) == 9
-    assert card["items"][-1]["key"] == "Other"
-    assert card["items"][-1]["folded"] == 993
+    assert len(card["items"]) == len(rows)
+    assert "folded" not in card["items"][0]
     assert card["total_sets"] == 1100
+    assert round(sum(item["width"] for item in card["items"])) == 100
+    assert card["items"][0]["share"] == 9
+    assert card["items"][-1]["share"] == 0
+    assert card["aria_label"].startswith("Share of sets per muscle group")
+    assert "Bodyweight 9 percent" in card["aria_label"]
+
+
+@pytest.mark.django_db
+def test_muscle_card_gives_every_group_a_colour_of_its_own():
+    user = make_user()
+    make_large_muscle_fixture(user)
+
+    card = muscle_totals_card(user, None, None, None)
+    colors = [item["color"] for item in card["items"]]
+    assert len(colors) == len(set(colors)) == 1001
+    assert all(color.startswith("hsl(") and color.endswith(")") for color in colors)
+    assert set(colors[0].split("(")[1].split(")")[0].split(", ")[1:]) == {"65%", "45%"}
+    assert card["items"][0]["sets"] == 100
+    assert card["items"][0]["share"] == 9
+    assert round(sum(item["width"] for item in card["items"])) == 100
 
 
 @pytest.mark.django_db
@@ -427,11 +584,49 @@ def test_muscle_totals_count_a_session_once_per_group():
     assert rows == [{"key": "Chest", "sessions": 1, "sets": 2, "volume_kg": 150.0}]
 
 
-def test_non_ascii_digit_years_fall_back_to_the_default():
-    assert parse_report_params({"year": "²"})["year"] is None
-    assert parse_report_params({"year": "2026"})["year"] == 2026
-    assert parse_report_params({"year": "12345"})["year"] is None
-    assert parse_report_params({"year": "٢٠٢٦"})["year"] is None
+def test_weekly_card_bars_follow_the_range():
+    resolved = resolve_range("7d", TODAY, None)
+    assert len(resolved["partial"]) == 2
+    assert resolve_range("1y", TODAY, None)["bucket"] == "month"
+    assert resolve_range("90d", TODAY, None)["bucket"] == "week"
+
+
+def test_week_slots_list_every_iso_week_in_the_range_in_order():
+    slots = week_slots(TODAY - timedelta(days=89), TODAY)
+    assert slots == sorted(set(slots))
+    assert all(slot.weekday() == 0 for slot in slots)
+    assert slots[0] <= TODAY - timedelta(days=89) < slots[0] + timedelta(days=7)
+    assert slots[-1] <= TODAY < slots[-1] + timedelta(days=7)
+    assert all(b - a == timedelta(days=7) for a, b in zip(slots, slots[1:], strict=False))
+
+
+@pytest.mark.django_db
+def test_a_week_without_sessions_leaves_a_gap_instead_of_shifting_the_next_bar():
+    user = make_user()
+    make_session(user, TODAY - timedelta(days=1))
+    make_session(user, TODAY - timedelta(days=22))
+    context = build_report(user, {"range": "90d"}, TODAY, section="time")
+    chart = context["weekly"]["chart"]
+    slots = week_slots(TODAY - timedelta(days=89), TODAY)
+    bars = chart["bars"]
+
+    assert chart["slots"] == len(bars) == len(slots) == 14
+    drawn = [bar for bar in bars if not bar["empty"]]
+    assert len(drawn) == 2
+    assert [bar["index"] for bar in drawn] == [9, 12]
+    assert all(bar["height"] == 0 for bar in bars if bar["empty"])
+    first = TODAY - timedelta(days=22)
+    second = TODAY - timedelta(days=1)
+    first_monday = first - timedelta(days=first.weekday())
+    second_monday = second - timedelta(days=second.weekday())
+    assert drawn[0]["x"] < drawn[1]["x"]
+    slot_width = (720 - 54 - 14) / len(slots)
+    assert abs((drawn[1]["x"] - drawn[0]["x"]) - 3 * slot_width) <= 0.02
+    assert drawn[0]["title"].startswith(f"Week of {first_monday.day} ")
+    assert drawn[1]["title"].startswith(f"Week of {second_monday.day} ")
+    assert abs((bars[10]["x"] - drawn[0]["x"]) - slot_width) <= 0.02
+    assert abs((bars[11]["x"] - drawn[0]["x"]) - 2 * slot_width) <= 0.02
+    assert drawn[1] is bars[12]
 
 
 @pytest.mark.django_db
@@ -452,7 +647,7 @@ def test_record_dates_and_times_use_the_configured_timezone():
     )
 
     with timezone.override("Europe/Stockholm"):
-        context = build_report(user, {"range": "all"}, date(2026, 11, 20))
+        context = build_report(user, {"range": "all"}, date(2026, 11, 20), section="records")
         item = context["best_lifts"]["strength"]["items"][0]
         assert "17 Nov" in item["detail"]
         assert "16 Nov" not in item["detail"]
