@@ -12,6 +12,10 @@ urlpatterns = [
     path("sessions/<int:pk>/delete/", views.delete_session, name="delete_session"),
     path("sessions/undo/", views.undo_delete, name="undo_delete"),
     path("reports/", views.reports, name="reports"),
+    path("reports/time/", views.report_time, name="report_time"),
+    path("reports/progress/", views.report_progress, name="report_progress"),
+    path("reports/balance/", views.report_balance, name="report_balance"),
+    path("reports/records/", views.report_records, name="report_records"),
     path("reports/exercise/<path:name>/", views.report_exercise, name="report_exercise"),
     path(
         "history/",

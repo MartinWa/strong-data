@@ -228,7 +228,7 @@ def test_numbers_follow_the_configured_language():
 def test_swedish_chart_geometry_keeps_decimal_points(client, reader):
     body = (
         with_language(signed_in(client, reader), SWEDISH)
-        .get(reverse("reports"), {"range": "all"})
+        .get(reverse("report_time"), {"range": "all"})
         .content.decode()
     )
 

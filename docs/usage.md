@@ -154,49 +154,109 @@ and importing the same file again changes nothing.
 `/reports/` turns the stored history into training totals and trends. Reports and
 the API show the same numbers.
 
-![The reports page: headline totals, training load, muscle balance, consistency, records and the yearly comparison](images/reports.png)
+### Sections
+
+The report is split into five sections, one URL each. Every page names its own
+section in the heading and in the browser tab, and the pill nav under the heading
+switches between them. The current section is highlighted, and on the exercise
+drill-down the section you came from is marked as your location rather than as the
+current page. The links carry the range, program and record type across sections,
+and so does the *Reports* link in the top bar.
+
+| Section | URL | What it holds |
+| --- | --- | --- |
+| Overview | `/reports/` | Headline totals, this year vs previous and section highlights |
+| Time | `/reports/time/` | Workouts per week and consistency |
+| Progress | `/reports/progress/` | Set progress and training load |
+| Balance | `/reports/balance/` | Muscle balance |
+| Records | `/reports/records/` | Best lifts & PRs |
+
+The overview repeats the headline totals and then one card for each of the other
+four sections: its name links to the section, a headline fact gives the number
+that section is about (workouts in the selected range, the number of exercises with
+sets and the biggest gain, the muscle group with the largest share of sets, the
+new PRs or the best lift), and one muted line adds the detail. Those numbers come
+from the same queries as the section pages, so the overview and the detail never
+disagree, and each section page only runs the queries its own cards need.
 
 ### Range and filters
 
-The range chips select `4 weeks`, `12 weeks`, `6 months`, `1 year` or `All time`
-(the default is 12 weeks). The program dropdown narrows every block to one stored
-program; *All programs* clears it. Both survive the training-load switch and the
-focus year, and the whole state is in the URL, so a view can be bookmarked. No
-JavaScript is needed: the program form has an *Apply* button, which the browser
-script hides when it is available so changing the dropdown applies at once.
+The range chips select `Last 7 days`, `30 days`, `90 days`, `1 year`, `All time`
+or `Custom` (the default is 90 days). The program dropdown narrows every block to
+one stored program. Choose *All programs* to clear it. The URL records the
+filters, so a view can be bookmarked. The dropdown applies changes immediately
+when JavaScript is available. Otherwise, use the *Apply* button.
 
-Ranges are exact, not rounded to whole weeks or months. A week or month that only
-partly overlaps the range is drawn dimmer and marked *partial* (or *in progress*
-for the current one), but no set is left out of the totals. The *All time* range
-is fetched one calendar year at a time, so it works for histories longer than the
-[five-year limit](api.md#validation-guardrails).
+*Custom* opens a small date picker from the chip. Both dates are inclusive, and
+the end is clamped to today, so a window that runs into the future stops at
+today. When the dates cannot be used, the page shows the 90-day default with a
+notice naming the reason, marks the 90-day chip as the current one, and keeps the
+dates you typed in the picker so you can correct them: a missing or unreadable
+date, *From* after *To*, or a start in the future says *From has to be on or
+before To and not in the future*, and a window longer than the
+[five-year limit](api.md#validation-guardrails) says *That window is longer than
+the five-year limit*. When the window does apply, the chip also names the period
+it resolved to. Choosing any other chip drops the dates.
+
+Totals cover the exact selected dates, including any parts of a week at either
+end of the range. *All time* supports histories longer than the
+[five-year limit](api.md#validation-guardrails) by fetching long daily series in
+calendar-year chunks.
 
 ### Blocks
+
+#### Overview
 
 - **Headline totals** — sessions, volume in tonnes, training time, sets and
   sessions per week for the selected window, each compared with the immediately
   preceding window of the same length. A percentage against a zero previous value
   is shown as `—`; *All time* has no comparison.
-- **Training load** — volume, sessions or hours per week or month. Weekly ranges
-  with at least eight buckets add a four-bucket moving average. *Show the numbers*
-  repeats the same data as a table.
-- **Muscle balance** — share of sets per muscle group, using your corrections.
-  The top eight groups are shown and the tail is folded into `Other`, together
-  with any exercise that has no mapping. The bar is the share of sets and the
-  secondary text is volume, so a high-set bodyweight group still ranks correctly.
+- **This year vs previous** — cumulative volume for up to three calendar years
+  with data, through the current year. The chart uses the selected program and
+  includes a month-by-month table and yearly totals. The footer shows the current
+  year to date and the same point last year. Once four weeks of the year have
+  elapsed, it also shows the projected year-end volume and the volume needed per
+  week to match last year.
+
+#### Time
+
+- **Workouts per week** — sessions in the selected range, grouped into weeks
+  starting on Monday. Weeks with no workouts leave gaps. The footer shows the
+  total, the weekly rate based on the exact number of selected days, and the
+  highest count in any week.
 - **Consistency** — a calendar heatmap of sessions per day (capped at 53 weeks,
-  with the current streak and the number of distinct training days), plus sessions
-  per weekday. Hover a cell for its date and count; both have a text table.
+  with the current streak, the longest streak and the number of distinct training
+  days in the range), plus sessions per weekday. Streaks read your whole history,
+  so a week-long range still shows a streak that started weeks ago. Hover a cell
+  for its date and count. Both views have a text table.
+
+#### Progress
+
+- **Set progress** — one row per exercise with sets in the period: sessions and
+  sets, the heaviest set of the period with its date, the change from the first
+  session to the last, when the set last changed and in which direction, and the
+  best estimated 1RM with its date. A "set" here is the set's total weight,
+  `weight_kg * reps`, so a set of 80 kg × 5 counts as 400 kg and progress shows as
+  that number rising. Bodyweight exercises count reps instead. Rows are ordered by
+  number of sets. Each name opens the exercise report.
+- **Training load** — total tonnage on each training day, with a moving average
+  over four training days. *Show the numbers* lists the daily tonnage in a table.
+
+#### Balance
+
+- **Muscle balance** — share of sets per muscle group, using your corrections.
+  The stacked bar includes every group. The legend shows each group's share,
+  set count and tonnage. `Other` contains sets from exercises without a mapping.
+
+#### Records
+
 - **Best lifts & PRs** — the best estimated 1RM per exercise for strength and the
-  best reps for bodyweight, top six of each. `NEW PR` means the range's best
-  strictly beats everything before `start`; a first record says *First recorded*;
-  a tie is neither. Each row opens the exercise report.
-- **This year vs previous** — cumulative volume for the focus year and up to two
-  earlier years with data, with a month-by-month table. For the current year the
-  footer shows year to date, the same point last year, a projection and the volume
-  needed per week to match last year; the projection is withheld until at least
-  four weeks of the year have elapsed. An earlier focus year is a full year with
-  its own total and change, and no projection.
+  best reps for bodyweight, top six of each; the heading says which number the
+  list shows. Use the *Strength* and *Bodyweight* pills to switch the list.
+  `NEW PR` means the range's best strictly beats everything before `start`. A
+  first record says *First recorded*, but only when you have training before the
+  range to compare against: with *All time* there is nothing earlier, so no badge
+  is shown. Each row opens the exercise report.
 
 ### Definitions
 
@@ -210,17 +270,23 @@ Training days are distinct dates, not sessions.
 ### Exercise reports
 
 The drill-down at `/reports/exercise/<name>/` follows the same range and program
-chips. It plots the best estimated 1RM per session (or max reps when the exercise
-has no weighted sets), lists the best set at each rep count in the period, and
-repeats the per-session numbers as a table. An exercise with no sets in the range
-shows an empty message instead of a 404; an unknown or foreign exercise name is a
-404.
+filters. Its section navigation marks the section you opened it from as your
+location, and switching exercises keeps the filters: a pill row up to eight
+exercises in the range, a *Switch exercise* list above that. The page plots
+the best estimated 1RM per session (or max reps when the exercise
+has no weighted sets) and, below it, the set total weight of the heaviest set in
+each session, which is the series that shows whether the work per set is going up.
+Bodyweight exercises get the first chart only. The page also lists the best set at
+each rep count in the period, and repeats the per-session numbers as a table.
+An exercise with no sets in the range shows an empty message. An unknown or
+foreign exercise name returns a 404.
 
 ### Printing
 
-Printing from the browser hides the toolbar and chart switches, opens the data
-tables and keeps cards together, so the page prints as a readable report. A PDF
-is the browser's print-to-PDF output; there is no separate PNG or CSV export.
+Printing from the browser hides the toolbar and navigation, opens the data
+tables and keeps cards together, so the page prints as a readable report. It
+prints the section you are on, and the heading names it. A PDF is the browser's
+print-to-PDF output; there is no separate PNG or CSV export.
 
 ## Muscles
 

@@ -35,7 +35,7 @@
       {% if user.is_authenticated %}
       <nav class="site-nav" aria-label="{% translate 'Main' %}">
         <a href="{% url 'sessions' %}"{% if request.resolver_match.url_name == 'sessions' %} class="active" aria-current="page"{% endif %}>{% translate "Sessions" %}</a>
-        <a href="{% url 'reports' %}"{% if request.resolver_match.url_name == 'reports' or request.resolver_match.url_name == 'report_exercise' %} class="active" aria-current="page"{% endif %}>{% translate "Reports" %}</a>
+        <a href="{% if reports_url %}{{ reports_url }}{% else %}{% url 'reports' %}{% endif %}"{% if request.resolver_match.url_name == 'reports' or request.resolver_match.url_name == 'report_exercise' or request.resolver_match.url_name == 'report_time' or request.resolver_match.url_name == 'report_progress' or request.resolver_match.url_name == 'report_balance' or request.resolver_match.url_name == 'report_records' %} class="active" aria-current="{% if request.resolver_match.url_name == 'reports' %}page{% else %}true{% endif %}"{% endif %}>{% translate "Reports" %}</a>
         <a href="{% url 'imports' %}"{% if request.resolver_match.url_name == 'imports' or request.resolver_match.url_name == 'preview' %} class="active" aria-current="page"{% endif %}>{% translate "Imports" %}</a>
         <a href="{% url 'muscles' %}"{% if request.resolver_match.url_name == 'muscles' %} class="active" aria-current="page"{% endif %}>{% translate "Muscles" %}</a>
       </nav>

@@ -9,8 +9,8 @@ from ..params import (
     parse_curve_years,
     validate_year,
 )
-from ..queries import curve_data, pace_data, today, yearly_data
-from ..schemas import CurveOut, PaceOut, YearlyOut
+from ..queries import curve_data, pace_data, today, weekly_sessions_data, yearly_data
+from ..schemas import CurveOut, PaceOut, WeeklySessionsOut, YearlyOut
 
 router = Router()
 
@@ -53,4 +53,27 @@ def yearly_curve(
     return {
         **envelope(),
         **curve_data(request.auth, focus, included, reference, program),
+    }
+
+
+@router.get(
+    "/yearly/weekly-sessions",
+    response=WeeklySessionsOut,
+    tags=["yearly"],
+    summary="Workouts per week by year",
+)
+def yearly_weekly_sessions(
+    request,
+    year: OptIntParam = StrictQuery(None),
+    years: OptFilterParam = StrictQuery(None),
+    as_of: OptDateParam = StrictQuery(None),
+    program: OptFilterParam = StrictQuery(None),
+):
+    reference = as_of or today()
+    focus = reference.year if year is None else year
+    validate_year(focus)
+    included = parse_curve_years(years, focus)
+    return {
+        **envelope(),
+        **weekly_sessions_data(request.auth, focus, included, reference, program),
     }

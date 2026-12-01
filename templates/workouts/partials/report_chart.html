@@ -11,9 +11,9 @@
   {% if chart.kind == "bars" %}
   <g class="chart-bars">
     {% for bar in chart.bars %}
-    <rect class="chart-bar{% if bar.partial %} bar-partial{% endif %}" x="{{ bar.x|unlocalize }}" y="{{ bar.y|unlocalize }}" width="{{ bar.width|unlocalize }}" height="{{ bar.height|unlocalize }}" rx="2">
+    {% if not bar.empty %}<rect class="chart-bar{% if bar.partial %} bar-partial{% endif %}" x="{{ bar.x|unlocalize }}" y="{{ bar.y|unlocalize }}" width="{{ bar.width|unlocalize }}" height="{{ bar.height|unlocalize }}" rx="2">
       <title>{{ bar.title }}</title>
-    </rect>
+    </rect>{% endif %}
     {% endfor %}
   </g>
   {% if chart.has_line %}

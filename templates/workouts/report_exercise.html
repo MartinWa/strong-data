@@ -3,39 +3,40 @@
 {% block title %}{{ exercise }} — {% translate "Reports" %} — strong-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'workouts/filters.js' %}" defer></script>
+<script src="{% asset 'workouts/keep-scroll.js' %}" defer></script>
 <script src="{% asset 'workouts/print.js' %}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="page-head report-head">
-  <p class="report-back"><a href="{{ reports_url }}">← {% translate "Reports" %}</a></p>
   <h1>{{ exercise }}</h1>
   <p class="lede">{{ period_label }} · {{ metric_label }}</p>
 </div>
 
-<form class="report-toolbar filters" method="get" action="{% url 'report_exercise' name=exercise %}" data-filter-form>
-  <div class="report-toolbar-range">
-    <span class="segmented" role="group" aria-label="{% translate 'Date range' %}">
-      {% for option in range_options %}
-      <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{% querystring range=option.key %}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
+{% include "workouts/partials/report_nav.html" with nav_current="location" %}
+
+{% include "workouts/partials/report_toolbar.html" %}
+
+{% if exercise_options|length > 1 %}
+<nav class="report-nav report-nav-exercises" aria-label="{% translate 'Exercises' %}">
+  {% if exercise_options|length > 8 %}
+  <details class="exercise-switch">
+    <summary>{% blocktranslate with count=exercise_options|length %}Switch exercise ({{ count }}){% endblocktranslate %}</summary>
+    <ul class="exercise-switch-list">
+      {% for option in exercise_options %}
+      <li><a href="{{ option.url }}"{% if option.current %} aria-current="page"{% endif %}>{{ option.exercise }}</a></li>
       {% endfor %}
-    </span>
-  </div>
-  <div class="filters-field">
-    <label for="report-program">{% translate "Program" %}</label>
-    <select id="report-program" name="program">
-      <option value="">{% translate "All programs" %}</option>
-      {% for item in programs %}
-      <option value="{{ item }}"{% if item == selected_program %} selected{% endif %}>{{ item }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <input type="hidden" name="range" value="{{ range_key }}">
-  <input type="hidden" name="metric" value="{{ metric }}">
-  {% if requested_year %}<input type="hidden" name="year" value="{{ requested_year }}">{% endif %}
-  <div class="filters-actions">
-    <button class="btn btn-primary btn-sm" type="submit">{% translate "Apply" %}</button>
-  </div>
-</form>
+    </ul>
+  </details>
+  {% else %}
+  <p class="small muted">{% translate "Exercises" %}</p>
+  <span class="segmented segmented-sm" role="group" aria-label="{% translate 'Exercises' %}">
+    {% for option in exercise_options %}
+    <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{{ option.url }}"{% if option.current %} aria-current="page"{% endif %}>{{ option.exercise }}</a>
+    {% endfor %}
+  </span>
+  {% endif %}
+</nav>
+{% endif %}
 
 {% if not has_points %}
 <div class="notice report-notice">
@@ -47,6 +48,12 @@
   <div class="chart-wrap">
     {% include "workouts/partials/report_chart.html" with chart=chart %}
   </div>
+  {% if volume_chart %}
+  <div class="card-head"><h2>{% translate "Set total weight" %}</h2><span class="muted small">{% translate "Heaviest set of each session, weight × reps" %}</span></div>
+  <div class="chart-wrap">
+    {% include "workouts/partials/report_chart.html" with chart=volume_chart %}
+  </div>
+  {% endif %}
   <details class="data-table" data-print-open>
     <summary>{% translate "Show the numbers" %}</summary>
     <div class="table-wrap">
@@ -59,12 +66,13 @@
             <th scope="col" class="num">{% translate "Est. 1RM" %}</th>
             <th scope="col" class="num">{% translate "Top weight" %}</th>
             <th scope="col" class="num">{% translate "Max reps" %}</th>
+            <th scope="col" class="num">{% translate "Best set" %}</th>
             <th scope="col" class="num">{% translate "Volume" %}</th>
           </tr>
         </thead>
         <tbody>
           {% for row in table_rows %}
-          <tr><td>{{ row.date }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.estimate }}</td><td class="num">{{ row.top_weight }}</td><td class="num">{{ row.reps }}</td><td class="num">{{ row.volume }}</td></tr>
+          <tr><td>{{ row.date }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.estimate }}</td><td class="num">{{ row.top_weight }}</td><td class="num">{{ row.reps }}</td><td class="num">{{ row.best_set }}</td><td class="num">{{ row.volume }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

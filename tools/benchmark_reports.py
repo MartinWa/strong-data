@@ -30,6 +30,8 @@ MUSCLES = (
 )
 PAGE_BUDGET_SECONDS = 2.5
 BLOCK_BUDGET_SECONDS = 1.0
+REPORT_SECTIONS = ("overview", "time", "progress", "balance", "records")
+REPORT_RANGES = ("90d", "all")
 
 
 def configure_django(database):
@@ -167,7 +169,7 @@ def run_benchmark(sessions, sets_per_session):
     )
 
     ranges = {
-        "12w": resolve_range("12w", today, span["first"]),
+        "90d": resolve_range("90d", today, span["first"]),
         "1y": resolve_range("1y", today, span["first"]),
         "all": resolve_range("all", today, span["first"]),
     }
@@ -211,15 +213,26 @@ def run_benchmark(sessions, sets_per_session):
         results,
     )
 
-    def recent_page():
-        context = build_report(user, {"range": "12w"}, today)
+    def report_page(range_key, section):
+        context = build_report(user, {"range": range_key}, today, section=section)
         if context.get("range_empty"):
             raise RuntimeError("benchmark dataset has no sessions in the recent range")
         return context
 
-    measure("build_report (12w)", recent_page, results)
-    measure("build_report (all)", lambda: build_report(user, {"range": "all"}, today), results)
+    for range_key in REPORT_RANGES:
+        for section in REPORT_SECTIONS:
+            measure(
+                f"{section} ({range_key})",
+                lambda r=range_key, s=section: report_page(r, s),
+                results,
+            )
     return results
+
+
+def report_labels():
+    return [
+        f"{section} ({range_key})" for range_key in REPORT_RANGES for section in REPORT_SECTIONS
+    ]
 
 
 def main():
@@ -232,7 +245,7 @@ def main():
         "--budget",
         type=float,
         default=PAGE_BUDGET_SECONDS,
-        help="Full-page budget in seconds; 0 disables the check.",
+        help="Report page budget in seconds, applied to each section; 0 disables the check.",
     )
     parser.add_argument(
         "--block-budget",
@@ -271,12 +284,18 @@ def main():
             print(f"{item['label']:<28} {item['seconds']:>8.3f} s")
 
     failures = []
-    page = next(item for item in results if item["label"] == "build_report (all)")
-    if args.budget and page["seconds"] > args.budget:
-        failures.append(f"full page {page['seconds']:.3f}s exceeds {args.budget:.3f}s")
+    pages = report_labels()
+    if args.budget:
+        for item in results:
+            if item["label"] not in pages:
+                continue
+            if item["seconds"] > args.budget:
+                failures.append(
+                    f"{item['label']} {item['seconds']:.3f}s exceeds {args.budget:.3f}s"
+                )
     if args.block_budget:
         for item in results:
-            if item["label"].startswith("build_report"):
+            if item["label"] in pages:
                 continue
             if item["seconds"] > args.block_budget:
                 failures.append(

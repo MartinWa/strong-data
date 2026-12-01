@@ -134,9 +134,10 @@ dashboard's All option can always send the parameter.
 
 `program` is available on `/summary`, `/sessions`, `/sets`, every `/series/*`
 endpoint, every `/breakdown/*` endpoint, `/yearly`, `/yearly/pace`,
-`/yearly/curve`, `/exercises/{name}/progress`, `/exercises/{name}/records`,
-`/records/est-1rm`, `/records/bodyweight` and `/records/personal-bests`. `start`
-and `end` are also accepted by the three record endpoints, so a record list can
+`/yearly/curve`, `/yearly/weekly-sessions`, `/exercise-progress`,
+`/exercises/{name}/progress`, `/exercises/{name}/records`, `/records/est-1rm`,
+`/records/bodyweight` and `/records/personal-bests`. `start` and `end` are also
+accepted by the three record endpoints, so a record list can
 describe one period or one program instead of all history. Series `group_by`
 stays independent of the filter:
 filtering to one program and grouping by program returns that single group.
@@ -208,7 +209,9 @@ resolves the full name.
   `best_est_1rm_kg` and `top_weight_kg` are `null` when the group has no weighted
   sets. `sets` counts the group's sets, and `session_id` is the session when
   grouping by session and `null` otherwise, so two sessions on one day stay
-  separate rather than being summed into that day.
+  separate rather than being summed into that day. `best_set_volume_kg` is the
+  largest `weight_kg * reps` in the group, and `volume_kg` is the group's total
+  tonnage.
 - Both accept `start`, `end` and `program`, so one exercise's history can be
   reported for one routine only.
 - `records` returns one row per distinct rep count, sorted by `reps` ascending.
@@ -216,6 +219,23 @@ resolves the full name.
   highest `est_1rm_kg`, then most recent `set_time`; `set_count` is how many sets
   were performed at that rep count in the filtered range.
 - `sets` is a paginated collection of set records (see Raw).
+
+`GET /exercise-progress` summarizes set progress for every exercise over a range.
+
+| Field | Meaning |
+| --- | --- |
+| `sessions`, `sets` | Sessions in the range containing the exercise, and sets performed |
+| `weighted` | True when a set has positive tonnage. `first_value`, `last_value` and `best_value` are kilograms of set volume when true and reps when false |
+| `first_value`, `last_value` | Best set in the first and last sessions in the range |
+| `best_value`, `best_date` | The best set across the range and when it happened |
+| `best_est_1rm_kg`, `best_est_1rm_date` | Best stored estimated 1RM in the range. Both are `null` when no estimate is available |
+| `last_change_date`, `last_change_direction` | The date and direction (`up` or `down`) of the latest change in best set from one session to the next. Both are `null` when the value stayed the same |
+
+Sessions are compared in date order, then by start time and session ID. Rows
+are ordered by descending set count, then exercise name. `muscle_group` follows
+your corrections and is `Other` when an exercise has no mapping. The response
+includes every exercise with at least one set in the range. `start`, `end` and
+`program` use the standard filters and 1830-day guard.
 
 ## Records
 
@@ -278,8 +298,7 @@ unrounded totals; all numbers in the response are rounded to two decimals.
 It counts the compared year up to `as_of`, so its last row is comparable with
 `ytd`.
 
-`GET /yearly/curve` is the within-year view and is requested separately, because
-it is the only response whose size depends on how many years are asked for:
+`GET /yearly/curve` is the within-year view, with a row for each day requested:
 
 | Parameter | Meaning |
 | --- | --- |
@@ -295,6 +314,21 @@ sessions still appears as a zero line; a day without a session repeats the
 previous cumulative value. A chart drawn from `day_of_year` therefore compares
 years directly, while `date` remains the real date in that year. Ten years is the
 largest selection, which bounds the response at 3660 rows.
+
+`GET /yearly/weekly-sessions` is the same comparison counted in workouts instead of
+weight, one row per week instead of per day. It takes the same `year`, `years`,
+`as_of` and `program` parameters with the same meanings and the same guards.
+
+`items` holds `{year, week, week_start, sessions}`. `year` and `week` are the ISO
+week-year and week number, and `week_start` is that week's Monday. Workouts on
+dates around New Year can belong to a neighboring ISO year. For example,
+January 1, 2021 counts in `2020-W53` here and in calendar year 2021 on `/yearly`.
+
+Earlier ISO years include all 52 or 53 weeks, with zeroes for weeks without
+sessions. The compared year includes only weeks that start on or before the
+cutoff. It counts workouts through the cutoff date, inclusive, even when it
+falls partway through a week. Up to ten years can be requested, for a maximum of
+530 rows.
 
 ## Raw endpoints
 

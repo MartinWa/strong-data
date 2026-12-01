@@ -1,0 +1,87 @@
+{% load i18n %}
+<div class="report-grid">
+  <section class="card report-card">
+    <div class="card-head">
+      <h2>{% translate "Workouts per week" %}</h2>
+      <span class="muted small">{{ period_label }}</span>
+    </div>
+    {% if weekly.empty %}<p class="notice">{% translate "No training in this period." %}</p>{% endif %}
+    <div class="chart-wrap">
+      {% include "workouts/partials/report_chart.html" with chart=weekly.chart %}
+    </div>
+    <dl class="year-foot">
+      <div><dt>{% translate "Workouts" %}</dt><dd>{{ weekly.sessions }}</dd></div>
+      <div><dt>{% translate "Per week" %}</dt><dd>{{ weekly.per_week }}</dd></div>
+      <div><dt>{% translate "Best week" %}</dt><dd>{{ weekly.best_week }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card report-card">
+    <div class="card-head"><h2>{% translate "Consistency" %}</h2></div>
+    <div class="heatmap-scroll" tabindex="0" role="group" aria-label="{% blocktranslate trimmed with period=period_label %}Training heatmap for {{ period }}{% endblocktranslate %}">
+      <div class="heatmap">
+        <div class="heatmap-months" aria-hidden="true">
+          {% for week in consistency.weeks %}<span>{{ week.label }}</span>{% endfor %}
+        </div>
+        <div class="heatmap-body">
+          <div class="heatmap-days" aria-hidden="true">
+            <span>{% translate "Mon" %}</span><span></span><span>{% translate "Wed" %}</span><span></span><span>{% translate "Fri" %}</span><span></span><span>{% translate "Sun" %}</span>
+          </div>
+          <div class="heatmap-grid">
+            {% for week in consistency.weeks %}
+            {% for cell in week.cells %}
+            <span class="heat-cell{% if cell.level is None %} is-outside{% else %} level-{{ cell.level }}{% endif %}"{% if cell.title %} title="{{ cell.title }}"{% endif %}></span>
+            {% endfor %}
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="chart-note">
+      <span class="heat-legend" aria-hidden="true"><span class="heat-cell level-0"></span><span class="heat-cell level-1"></span><span class="heat-cell level-2"></span><span class="heat-cell level-3"></span></span>
+      {% translate "Less" %} <span aria-hidden="true">→</span> {% translate "More" %}
+    </p>
+    <p class="streak-summary">
+      {% blocktranslate count n=consistency.streaks.days with current=consistency.streaks.current|default:"—" longest=consistency.streaks.longest %}<strong>{{ n }}</strong> training day · current streak {{ current }} · longest {{ longest }}{% plural %}<strong>{{ n }}</strong> training days · current streak {{ current }} · longest {{ longest }}{% endblocktranslate %}
+    </p>
+    <div class="weekday-bars" role="group" aria-label="{% translate 'Sessions per weekday' %}">
+      {% for row in consistency.weekdays %}
+      <div class="weekday-bar{% if row.accent %} is-busiest{% endif %}" title="{% blocktranslate trimmed count n=row.sessions with day=row.key volume=row.volume %}{{ day }}: {{ n }} session, {{ volume }}{% plural %}{{ day }}: {{ n }} sessions, {{ volume }}{% endblocktranslate %}">
+        <span class="weekday-label">{{ row.key }}</span>
+        <span class="weekday-track"><span class="weekday-fill" style="width: {{ row.width }}%"></span></span>
+        <span class="weekday-value">{{ row.sessions }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <details class="data-table" data-print-open>
+      <summary>{% translate "Weekday numbers" %}</summary>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="visually-hidden">{% blocktranslate trimmed with period=period_label %}Sessions, sets and volume per weekday for {{ period }}{% endblocktranslate %}</caption>
+          <thead><tr><th scope="col">{% translate "Day" %}</th><th scope="col" class="num">{% translate "Sessions" %}</th><th scope="col" class="num">{% translate "Sets" %}</th><th scope="col" class="num">{% translate "Volume" %}</th></tr></thead>
+          <tbody>
+            {% for row in consistency.weekdays %}
+            <tr><td>{{ row.key }}</td><td class="num">{{ row.sessions }}</td><td class="num">{{ row.sets }}</td><td class="num">{{ row.volume }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <details class="data-table" data-print-open>
+      <summary>{% translate "Training days" %}</summary>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="visually-hidden">{% translate "Training days in the heatmap window" %}</caption>
+          <thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Day" %}</th><th scope="col" class="num">{% translate "Sessions" %}</th></tr></thead>
+          <tbody>
+            {% for row in consistency.heat_rows %}
+            <tr><td>{{ row.date }}</td><td>{{ row.weekday }}</td><td class="num">{{ row.sessions }}</td></tr>
+            {% empty %}
+            <tr><td colspan="3">{% translate "No training days in the heatmap window." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+</div>

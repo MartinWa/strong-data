@@ -4,8 +4,8 @@ from ninja import Router
 
 from ..contract import envelope
 from ..params import OptDateParam, OptFilterParam, StrictQuery, validate_date_range
-from ..queries import exercise_record_data, progress_data
-from ..schemas import ExerciseRecordOut, ProgressOut
+from ..queries import exercise_progress_data, exercise_record_data, progress_data
+from ..schemas import ExerciseProgressOut, ExerciseRecordOut, ProgressOut
 
 router = Router()
 
@@ -46,3 +46,19 @@ def exercise_records(
 ):
     validate_date_range(start, end)
     return {**envelope(), **exercise_record_data(request.auth, name, start, end, program)}
+
+
+@router.get(
+    "/exercise-progress",
+    response=ExerciseProgressOut,
+    tags=["exercise"],
+    summary="Set progress per exercise",
+)
+def exercise_progress_summary(
+    request,
+    start: OptDateParam = StrictQuery(None),
+    end: OptDateParam = StrictQuery(None),
+    program: OptFilterParam = StrictQuery(None),
+):
+    validate_date_range(start, end)
+    return {**envelope(), **exercise_progress_data(request.auth, start, end, program)}

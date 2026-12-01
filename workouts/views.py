@@ -34,7 +34,7 @@ from .forms import (
 )
 from .limits import MAX_UPLOAD_BYTES, MULTIPART_OVERHEAD_BYTES
 from .models import ApiToken, Exercise, ExerciseMeta, WorkoutSession, WorkoutSet
-from .reports import build_exercise_report, build_report
+from .reports import REPORT_SECTIONS, build_exercise_report, build_report
 from .services import (
     EmptyImportError,
     ImportLimitError,
@@ -380,10 +380,41 @@ def sessions(request):
     )
 
 
+def _render_report(request, section):
+    context = build_report(request.user, request.GET, timezone.localdate(), section=section)
+    return render(request, "workouts/reports.html", context)
+
+
 @login_required
 def reports(request):
-    context = build_report(request.user, request.GET, timezone.localdate())
-    return render(request, "workouts/reports.html", context)
+    wanted = request.GET.get("section")
+    target = next((name for key, _, name in REPORT_SECTIONS if key == wanted), None)
+    if target is not None and target != "reports":
+        query = request.GET.copy()
+        query.pop("section")
+        url = reverse(target)
+        return redirect(f"{url}?{query.urlencode()}" if query else url)
+    return _render_report(request, "overview")
+
+
+@login_required
+def report_time(request):
+    return _render_report(request, "time")
+
+
+@login_required
+def report_progress(request):
+    return _render_report(request, "progress")
+
+
+@login_required
+def report_balance(request):
+    return _render_report(request, "balance")
+
+
+@login_required
+def report_records(request):
+    return _render_report(request, "records")
 
 
 @login_required
