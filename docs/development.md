@@ -183,3 +183,14 @@ a section page past 2.5 s, blocks release.
 
 Set `STRONG_LOCAL_CSV` to a local export to run the opt-in parser parity test. It
 is skipped when unset, so CI stays deterministic and never needs private data.
+
+## Merging Dependabot updates
+
+`.github/workflows/dependabot-auto-merge.yml` merges patch updates with the
+`AUTOMERGE_TOKEN` Dependabot secret: a fine-grained token limited to this
+repository with `contents: write` and `pull requests: write`. A merge made with
+`GITHUB_TOKEN` starts no push workflow, so its commit reaches `main` with no CI
+push run, and `tools/publish_release.py` then refuses a release tag on that
+commit. Actions secrets are not visible to workflows that Dependabot triggers,
+so the token belongs under Dependabot secrets. Without it that job fails before
+merging, instead of leaving a commit no release can be tagged on.
