@@ -2,6 +2,7 @@ import hashlib
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from api.contract import CONTRACT_VERSION
 from tests.api.conftest import make_user
@@ -588,13 +589,16 @@ def test_weekly_sessions_defaults_and_program_filter(auth):
 
 
 def test_weekly_sessions_rejects_unusable_years(auth):
+    this_year = timezone.localdate().year
+    next_year = this_year + 1
+    window = ",".join(str(year) for year in range(this_year - 3, next_year + 1))
     assert_error(
-        auth.get(BASE + "/yearly/weekly-sessions?year=2026&years=2027"),
+        auth.get(BASE + f"/yearly/weekly-sessions?year={this_year}&years={next_year}"),
         422,
         "validation_error",
     )
     assert_error(
-        auth.get(BASE + "/yearly/weekly-sessions?years=2023,2024,2025,2026,2027"),
+        auth.get(BASE + f"/yearly/weekly-sessions?years={window}"),
         422,
         "validation_error",
     )

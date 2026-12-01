@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from workouts.reports import build_report, week_slots
+from workouts.reports import build_report, short_date, week_slots
 from workouts.services import import_workouts_csv
 
 HEADER = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE\n"
@@ -372,14 +373,11 @@ def test_training_load_draws_one_bar_per_training_day(signed_in):
     card = signed_in.get(reverse("report_progress")).context["training_load"]
     bars = card["chart"]["bars"]
     rows = card["rows"]
+    today = timezone.localdate()
     assert card["chart"]["kind"] == "bars"
     assert len(bars) == len(rows) == 5
     assert [row["date"] for row in rows] == [
-        "1 Oct 2026",
-        "31 Oct 2026",
-        "27 Nov 2026",
-        "29 Nov 2026",
-        "30 Nov 2026",
+        short_date(today - timedelta(days=offset)) for offset in (60, 30, 3, 1, 0)
     ]
     assert card["has_moving_average"] is True
     assert card["chart"]["has_line"] is True
@@ -557,7 +555,7 @@ def test_ten_year_history_renders_the_all_chart(client, db):
     user = get_user_model().objects.create_user(username="long", password="x")
     today = timezone.localdate()
     rows = [
-        row(today.replace(year=today.year - 10), "Old", "30m", "Bench Press (Barbell)", 1, 60, 5),
+        row(date(today.year - 10, 6, 1), "Old", "30m", "Bench Press (Barbell)", 1, 60, 5),
         row(today, "Recent", "30m", "Bench Press (Barbell)", 1, 90, 5),
     ]
     import_workouts_csv(user, HEADER + "".join(rows))
@@ -652,8 +650,12 @@ def test_weekly_card_footer_is_scoped_to_the_range(signed_in):
     total = sum(
         int(bar["title"].rsplit(": ", 1)[1].split(",", 1)[0]) for bar in weekly["chart"]["bars"]
     )
+    today = timezone.localdate()
+    weeks = Counter(
+        (today - timedelta(days=offset)).isocalendar()[:2] for offset in (0, 1, 3, 30, 60)
+    )
     assert weekly["sessions"] == "5"
-    assert weekly["best_week"] == "2"
+    assert weekly["best_week"] == str(max(weeks.values()))
     assert total == 5
     assert weekly["per_week"] != "—"
     content = response.content.decode()
