@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load assets i18n %}
-{% block title %}{% translate "Reports" %} — strong-data{% endblock %}
+{% block title %}{{ section_label }} — {% translate "Reports" %} — strong-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'workouts/filters.js' %}" defer></script>
 <script src="{% asset 'workouts/keep-scroll.js' %}" defer></script>
@@ -8,7 +8,7 @@
 {% endblock %}
 {% block content %}
 <div class="page-head report-head">
-  <h1>{% translate "Reports" %}</h1>
+  <h1>{{ section_label }}</h1>
   {% if has_data %}
   <p class="lede">{% blocktranslate count n=summary.sessions with period=period_label last=last_session_text %}{{ period }} · {{ n }} session · {{ last }}{% plural %}{{ period }} · {{ n }} sessions · {{ last }}{% endblocktranslate %}</p>
   {% else %}

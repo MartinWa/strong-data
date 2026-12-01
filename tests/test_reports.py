@@ -16,6 +16,7 @@ from workouts.reports import (
     RANGE_KEYS,
     RANGE_LABELS,
     RECORD_KINDS,
+    _training_load,
     axis_ticks,
     bar_chart,
     build_exercise_report,
@@ -250,6 +251,43 @@ def test_partial_buckets_mark_month_ends():
     assert info[date(2026, 1, 1)]["note"] == "partial month, 17 of 31 days"
     assert info[date(2026, 2, 1)]["partial"] is False
     assert info[date(2026, 3, 1)]["in_progress"] is True
+
+
+def test_partial_buckets_mark_a_week_that_ends_today():
+    sunday = date(2026, 12, 6)
+    monday = sunday - timedelta(days=6)
+    info = partial_buckets(monday, sunday, "week", sunday)
+    assert info[monday]["in_progress"] is True
+    assert info[monday]["partial"] is True
+    assert info[monday]["note"] == "in progress"
+
+
+def test_partial_buckets_keep_a_closed_window_out_of_the_running_week():
+    info = partial_buckets(date(2026, 3, 1), date(2026, 3, 15), "month", date(2026, 3, 20))
+    assert info[date(2026, 3, 1)]["in_progress"] is False
+    assert info[date(2026, 3, 1)]["note"] == "partial month, 15 of 31 days"
+
+
+@pytest.mark.django_db
+def test_training_load_switches_to_weeks_on_a_long_history(monkeypatch):
+    user = make_user()
+    exercise = Exercise.objects.create(owner=user, name="Bench")
+    days = [date(2026, 1, 5) + timedelta(days=7 * index) for index in range(4)]
+    for day in days:
+        session = make_session(user, day, volume="1000")
+        make_set(session, exercise, volume="1000")
+    resolved = {"start": days[0], "end": days[-1], "label": "5 Jan – 26 Jan 2026"}
+
+    monkeypatch.setattr("workouts.reports.TRAINING_LOAD_MAX_BARS", 100)
+    daily = _training_load(user, resolved, None)
+    assert len(daily["chart"]["bars"]) == 4
+    assert daily["chart"]["aria_label"].startswith("Tonnage per training day")
+
+    monkeypatch.setattr("workouts.reports.TRAINING_LOAD_MAX_BARS", 2)
+    weekly = _training_load(user, resolved, None)
+    assert len(weekly["chart"]["bars"]) == 4
+    assert weekly["chart"]["aria_label"].startswith("Tonnage per training week")
+    assert all(bar["title"].startswith("Week of ") for bar in weekly["chart"]["bars"])
 
 
 def test_delta_handles_missing_zero_percentage_and_absolute_values():
@@ -538,6 +576,29 @@ def make_large_muscle_fixture(user):
 
 
 @pytest.mark.django_db
+def test_muscle_card_shares_round_against_the_edges():
+    user = make_user()
+    session = make_session(user, date(2026, 3, 1), sets=3)
+    for index, group in enumerate(("Chest", "Back", "Legs")):
+        exercise = Exercise.objects.create(owner=user, name=f"Lift {index}")
+        ExerciseMeta.objects.create(owner=user, exercise_name=exercise.name, muscle_group=group)
+        WorkoutSet.objects.create(
+            owner=user,
+            session=session,
+            exercise=exercise,
+            set_order=index + 1,
+            weight_kg=Decimal("10"),
+            reps=5,
+            set_time=session.start_time,
+            volume_kg=Decimal("50"),
+        )
+
+    card = muscle_totals_card(user, None, None, None)
+    shares = [item["share"] for item in card["items"]]
+    assert shares == [33, 34, 33]
+    assert sum(shares) == 100
+
+
 @pytest.mark.django_db
 def test_muscle_card_lists_every_group_without_folding():
     from workouts.reports import muscle_totals

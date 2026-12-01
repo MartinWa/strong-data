@@ -156,10 +156,12 @@ the API show the same numbers.
 
 ### Sections
 
-The report is split into five sections, one URL each, switched with the pill nav
-under the page heading. The current section is highlighted and marked as the
-current page for screen readers. The links carry the range, program and record
-type across sections.
+The report is split into five sections, one URL each. Every page names its own
+section in the heading and in the browser tab, and the pill nav under the heading
+switches between them. The current section is highlighted, and on the exercise
+drill-down the section you came from is marked as your location rather than as the
+current page. The links carry the range, program and record type across sections,
+and so does the *Reports* link in the top bar.
 
 | Section | URL | What it holds |
 | --- | --- | --- |
@@ -223,8 +225,10 @@ calendar-year chunks.
   total, the weekly rate based on the exact number of selected days, and the
   highest count in any week.
 - **Consistency** — a calendar heatmap of sessions per day (capped at 53 weeks,
-  with the current streak and the number of distinct training days), plus sessions
-  per weekday. Hover a cell for its date and count. Both views have a text table.
+  with the current streak, the longest streak and the number of distinct training
+  days in the range), plus sessions per weekday. Streaks read your whole history,
+  so a week-long range still shows a streak that started weeks ago. Hover a cell
+  for its date and count. Both views have a text table.
 
 #### Progress
 
@@ -247,10 +251,12 @@ calendar-year chunks.
 #### Records
 
 - **Best lifts & PRs** — the best estimated 1RM per exercise for strength and the
-  best reps for bodyweight, top six of each. Use the *Strength* and *Bodyweight*
-  pills to switch the list. `NEW PR` means the range's best strictly beats
-  everything before `start`. A first record says *First recorded*. Each row
-  opens the exercise report.
+  best reps for bodyweight, top six of each; the heading says which number the
+  list shows. Use the *Strength* and *Bodyweight* pills to switch the list.
+  `NEW PR` means the range's best strictly beats everything before `start`. A
+  first record says *First recorded*, but only when you have training before the
+  range to compare against: with *All time* there is nothing earlier, so no badge
+  is shown. Each row opens the exercise report.
 
 ### Definitions
 
@@ -264,8 +270,9 @@ Training days are distinct dates, not sessions.
 ### Exercise reports
 
 The drill-down at `/reports/exercise/<name>/` follows the same range and program
-filters. Its section navigation highlights the section you opened it from, and
-the exercise links let you switch exercises with the same filters. The page plots
+filters. Its section navigation marks the section you opened it from as your
+location, and switching exercises keeps the filters: a pill row up to eight
+exercises in the range, a *Switch exercise* list above that. The page plots
 the best estimated 1RM per session (or max reps when the exercise
 has no weighted sets) and, below it, the set total weight of the heaviest set in
 each session, which is the series that shows whether the work per set is going up.
@@ -277,8 +284,9 @@ foreign exercise name returns a 404.
 ### Printing
 
 Printing from the browser hides the toolbar and navigation, opens the data
-tables and keeps cards together, so the page prints as a readable report. A PDF
-is the browser's print-to-PDF output; there is no separate PNG or CSV export.
+tables and keeps cards together, so the page prints as a readable report. It
+prints the section you are on, and the heading names it. A PDF is the browser's
+print-to-PDF output; there is no separate PNG or CSV export.
 
 ## Muscles
 

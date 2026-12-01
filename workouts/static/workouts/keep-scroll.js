@@ -1,9 +1,14 @@
 (function () {
   const storageKey = "strong-data:keep-scroll";
 
-  const saved = window.sessionStorage.getItem(storageKey);
+  let saved = null;
+  try {
+    saved = window.sessionStorage.getItem(storageKey);
+    if (saved !== null) window.sessionStorage.removeItem(storageKey);
+  } catch (error) {
+    saved = null;
+  }
   if (saved !== null) {
-    window.sessionStorage.removeItem(storageKey);
     const offset = Number.parseInt(saved, 10);
     if (!Number.isNaN(offset)) window.scrollTo(0, offset);
   }
@@ -13,7 +18,11 @@
   }
 
   function remember() {
-    window.sessionStorage.setItem(storageKey, String(window.scrollY));
+    try {
+      window.sessionStorage.setItem(storageKey, String(window.scrollY));
+    } catch (error) {
+      return;
+    }
   }
 
   document.addEventListener("click", function (event) {

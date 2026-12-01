@@ -1752,6 +1752,26 @@ a.pager-page:hover {
   margin: 0 0 1.25rem;
 }
 
+.exercise-switch summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.exercise-switch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exercise-switch-list a {
+  font-size: 0.84rem;
+}
+
 .report-toolbar {
   flex-wrap: nowrap;
   align-items: center;
@@ -2305,12 +2325,6 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
 
 .record-detail {
   flex-basis: 100%;
-}
-
-.year-links {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.15rem;
 }
 
 .year-foot {

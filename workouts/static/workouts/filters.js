@@ -10,6 +10,14 @@
   const form = document.querySelector("[data-filter-form]");
   if (!form) return;
 
+  document.querySelectorAll(".report-toolbar-range").forEach(function (row) {
+    const current = row.querySelector(".segmented-item.is-current");
+    if (!current) return;
+    const rowBox = row.getBoundingClientRect();
+    const itemBox = current.getBoundingClientRect();
+    row.scrollLeft += itemBox.left - rowBox.left - (rowBox.width - itemBox.width) / 2;
+  });
+
   const search = form.querySelector('input[name="q"]');
   const submit = form.querySelector('button[type="submit"]');
   const storageKey = "strong-data:filter-focus";

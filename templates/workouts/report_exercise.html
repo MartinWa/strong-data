@@ -12,18 +12,29 @@
   <p class="lede">{{ period_label }} · {{ metric_label }}</p>
 </div>
 
-{% include "workouts/partials/report_nav.html" %}
+{% include "workouts/partials/report_nav.html" with nav_current="location" %}
 
 {% include "workouts/partials/report_toolbar.html" %}
 
 {% if exercise_options|length > 1 %}
 <nav class="report-nav report-nav-exercises" aria-label="{% translate 'Exercises' %}">
+  {% if exercise_options|length > 8 %}
+  <details class="exercise-switch">
+    <summary>{% blocktranslate with count=exercise_options|length %}Switch exercise ({{ count }}){% endblocktranslate %}</summary>
+    <ul class="exercise-switch-list">
+      {% for option in exercise_options %}
+      <li><a href="{{ option.url }}"{% if option.current %} aria-current="page"{% endif %}>{{ option.exercise }}</a></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% else %}
   <p class="small muted">{% translate "Exercises" %}</p>
   <span class="segmented segmented-sm" role="group" aria-label="{% translate 'Exercises' %}">
     {% for option in exercise_options %}
     <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{{ option.url }}"{% if option.current %} aria-current="page"{% endif %}>{{ option.exercise }}</a>
     {% endfor %}
   </span>
+  {% endif %}
 </nav>
 {% endif %}
 

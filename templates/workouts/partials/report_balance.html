@@ -6,7 +6,7 @@
     <div class="muscle-share-chart">
       <div class="muscle-share-bar" role="img" aria-label="{{ muscle.aria_label }}">
         {% for row in muscle.items %}
-        <span class="muscle-segment" style="width: {{ row.width|unlocalize }}%; background: {{ row.color }}"></span>
+        <span class="muscle-segment" style="width: {{ row.width|unlocalize }}%; background: {{ row.color }}" title="{{ row.label }}: {{ row.share }}%"></span>
         {% endfor %}
       </div>
       <ul class="muscle-legend">

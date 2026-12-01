@@ -14,8 +14,8 @@
           <th scope="col" class="num">{% translate "Sessions" %}</th>
           <th scope="col" class="num">{% translate "Sets" %}</th>
           <th scope="col" class="num">{% translate "Best set" %}</th>
-          <th scope="col">{% translate "Change" %}</th>
-          <th scope="col">{% translate "Last change" %}</th>
+          <th scope="col">{% translate "First → last" %}</th>
+          <th scope="col">{% translate "Last move" %}</th>
           <th scope="col" class="num">{% translate "Best 1RM" %}</th>
         </tr>
       </thead>
@@ -26,8 +26,8 @@
           <td class="num">{{ row.sessions }}</td>
           <td class="num">{{ row.sets }}</td>
           <td class="num">{{ row.best }} <span class="muted small">{{ row.best_date }}</span></td>
-          <td>{% if row.change %}<span class="delta delta-{{ row.change.class }}"><span aria-hidden="true">{{ row.change.text }}</span><span class="visually-hidden">{{ row.change.aria }}</span></span>{% else %}—{% endif %}</td>
-          <td>{% if row.last_change %}<span aria-hidden="true">{% if row.last_change.direction == "up" %}↑{% else %}↓{% endif %}</span> {{ row.last_change.date }} <span class="muted small">{{ row.last_change.ago }}</span>{% else %}—{% endif %}</td>
+          <td>{% if row.change %}<span class="delta delta-{{ row.change.class }}"><span aria-hidden="true">{{ row.change.text }}</span><span class="visually-hidden">{{ row.change.aria }}</span></span>{% else %}<span class="muted" title="{% translate 'Needs a second session to compare.' %}">—</span>{% endif %}</td>
+          <td>{% if row.last_change %}<span aria-hidden="true">{% if row.last_change.direction == "up" %}↑{% else %}↓{% endif %}</span><span class="visually-hidden">{% if row.last_change.direction == "up" %}{% translate "up" %}{% else %}{% translate "down" %}{% endif %}</span> {{ row.last_change.date }} <span class="muted small">{{ row.last_change.ago }}</span>{% else %}—{% endif %}</td>
           <td class="num">{{ row.best_1rm }}{% if row.best_1rm_date %} <span class="muted small">{{ row.best_1rm_date }}</span>{% endif %}</td>
         </tr>
         {% endfor %}
@@ -42,7 +42,7 @@
 <section class="card report-card">
   <div class="card-head">
     <h2>{% translate "Training load" %}</h2>
-    <span class="muted small">{% translate "Tonnage per training day" %}</span>
+    <span class="muted small">{% if training_load.weekly %}{% translate "Tonnage per training week" %}{% else %}{% translate "Tonnage per training day" %}{% endif %}</span>
   </div>
   {% if training_load.empty %}<p class="notice">{{ training_load.empty_text }}</p>{% endif %}
   <div class="chart-wrap">
@@ -53,7 +53,7 @@
     <summary>{% translate "Show the numbers" %}</summary>
     <div class="table-wrap">
       <table class="table">
-        <caption class="visually-hidden">{% blocktranslate trimmed with period=period_label %}Tonnage per training day from {{ period }}{% endblocktranslate %}</caption>
+        <caption class="visually-hidden">{{ training_load.caption }}</caption>
         <thead>
           <tr><th scope="col">{% translate "Date" %}</th><th scope="col" class="num">{% translate "Volume" %}</th></tr>
         </thead>

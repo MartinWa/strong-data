@@ -191,12 +191,39 @@ def test_report_links_lead_to_the_drill_down(client, weighted_user):
     assert response.status_code == 200
 
 
-def test_drill_down_preserves_filters_and_the_originating_section(client, weighted_user):
-    client.force_login(weighted_user)
+@pytest.mark.parametrize(("count", "uses_list"), [(8, False), (9, True)])
+def test_the_exercise_switcher_uses_a_list_only_above_eight(client, db, count, uses_list):
+    today = timezone.localdate()
+    csv_text = HEADER + "".join(
+        row(today, "Push", "40m", f"Lift {index}", 1, 50, 5) for index in range(count)
+    )
+    user = make_user(f"lifts-{count}", csv_text)
+    client.force_login(user)
+
+    content = client.get(
+        reverse("report_exercise", kwargs={"name": "Lift 0"}) + "?range=all"
+    ).content.decode()
+
+    assert f"/reports/exercise/Lift%20{count - 1}/?range=all" in content
+    if uses_list:
+        assert f"Switch exercise ({count})" in content
+        assert 'class="segmented segmented-sm"' not in content
+    else:
+        assert "Switch exercise" not in content
+        assert 'class="segmented segmented-sm"' in content
+
+
+def test_drill_down_preserves_filters_and_the_originating_section(client, db):
+    today = timezone.localdate()
+    user = make_user(
+        "carry-over",
+        HEADER + row(today, "Push Day", "40m", "Pull Up", 1, None, 8),
+    )
+    client.force_login(user)
     response = client.get(
         reverse("report_records") + "?range=all&kind=bodyweight&program=Push%20Day"
     )
-    links = [item["url"] for item in response.context["best_lifts"]["strength"]["items"]]
+    links = [item["url"] for item in response.context["best_lifts"]["rows"]]
     assert links
     assert "range=all" in links[0]
     assert "program=Push+Day" in links[0]
@@ -209,7 +236,7 @@ def test_drill_down_preserves_filters_and_the_originating_section(client, weight
     assert drill.context["selected_program"] == "Push Day"
     content = drill.content.decode()
     nav = content.split('<nav class="report-nav"', 1)[1].split("</nav>", 1)[0]
-    assert 'aria-current="page">Records<' in nav
+    assert 'aria-current="location">Records<' in nav
     assert 'href="/reports/progress/?range=all&amp;program=Push+Day&amp;kind=bodyweight"' in nav
     assert "← Reports" not in content
 

@@ -18,6 +18,7 @@
   <section class="card report-card">
     <div class="card-head">
       <h2>{% translate "This year vs previous" %}</h2>
+      <span class="muted small">{{ yearly.focus }} · {% translate "calendar year" %}</span>
     </div>
     {% if yearly.has_data %}
     <div class="chart-wrap">

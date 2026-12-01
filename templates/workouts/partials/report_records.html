@@ -3,16 +3,16 @@
   <section class="card report-card">
     <div class="card-head">
       <h2>{% translate "Best lifts & PRs" %}</h2>
+      <span class="muted small">{% if kind == "strength" %}{% translate "Estimated 1RM" %}{% else %}{% translate "Max reps" %}{% endif %}</span>
       <span class="segmented segmented-sm" role="group" aria-label="{% translate 'Record kind' %}">
         {% for option in record_options %}
         <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{{ option.url }}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
         {% endfor %}
       </span>
     </div>
-    {% if kind == "bodyweight" %}
-    {% if best_lifts.bodyweight.items %}
+    {% if best_lifts.rows %}
     <ul class="record-list">
-      {% for row in best_lifts.bodyweight.items %}
+      {% for row in best_lifts.rows %}
       <li class="record-row">
         <a class="record-name" href="{{ row.url }}">{{ row.exercise }}</a>
         <span class="record-value">{{ row.value }}</span>
@@ -22,23 +22,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted small">{% translate "No bodyweight sets in this period." %}</p>
-    {% endif %}
-    {% else %}
-    {% if best_lifts.strength.items %}
-    <ul class="record-list">
-      {% for row in best_lifts.strength.items %}
-      <li class="record-row">
-        <a class="record-name" href="{{ row.url }}">{{ row.exercise }}</a>
-        <span class="record-value">{{ row.value }}</span>
-        {% if row.badge %}<span class="badge {{ row.badge.class }}">{{ row.badge.text }}</span>{% endif %}
-        <span class="record-detail muted small">{{ row.detail }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="muted small">{% translate "No weighted sets in this period." %}</p>
-    {% endif %}
+    <p class="muted small">{{ best_lifts.empty }} {% for option in record_options %}{% if not option.current %}<a href="{{ option.url }}">{% blocktranslate with label=option.label %}Show {{ label }}{% endblocktranslate %}</a>{% endif %}{% endfor %}</p>
     {% endif %}
   </section>
 </div>

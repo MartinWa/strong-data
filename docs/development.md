@@ -118,10 +118,10 @@ working copy is bind-mounted into the container:
 docker compose -f compose.development.yaml up --build
 ```
 
-Port `8000` belongs to another application on this host, so both this stack and the
-local-build stack below publish loopback `8002`. Only one of them can run at a
-time: the second start fails with `Bind for 127.0.0.1:8002 failed: port is already
-allocated`. Stop the other stack first.
+Port `8000` is often taken by another service, so this stack publishes loopback
+`8002`. Change the mapping in `compose.development.yaml` if `8002` is busy too. The
+local-build stack publishes nothing on its own: add `-f compose.host-port.yaml` for
+a loopback port, and set `STRONG_HOST_PORT=8002` to match this one.
 
 Rebuild after a dependency change so the seeded virtualenv is refreshed from the
 image. It also compiles the translation catalogue at startup: the `.po` files come
@@ -153,7 +153,7 @@ recorded timings are:
 
 | Step | Seconds |
 | --- | --- |
-| Series, volume, 12 weeks | 0.006 |
+| Series, volume, 90 days | 0.006 |
 | Series, volume, 1 year | 0.014 |
 | Series, volume, all time (chunked by year) | 0.145 |
 | Muscle totals, all time | 0.233 |

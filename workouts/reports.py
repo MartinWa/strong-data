@@ -18,6 +18,7 @@ from api.queries import (
     exercise_record_data,
     iter_buckets,
     muscle_totals,
+    owned_sets,
     pace_data,
     personal_best_data,
     progress_data,
@@ -90,6 +91,7 @@ BUCKET_NOUNS = {
 }
 HEATMAP_DAYS = 364
 MAX_BARS = 7
+TRAINING_LOAD_MAX_BARS = 120
 CHART_WIDTH = 720
 CHART_HEIGHT = 240
 CHART_LEFT = 54
@@ -168,6 +170,11 @@ def _section_name(section):
     return next((name for key, _, name in REPORT_SECTIONS if key == section), "reports")
 
 
+def _section_label(section):
+    label = next((label for key, label, _ in REPORT_SECTIONS if key == section), None)
+    return str(label) if label is not None else gettext("Reports")
+
+
 def _record_options(parsed, section):
     return [
         {
@@ -200,12 +207,11 @@ def _toolbar_dates(resolved, today):
     return start.isoformat(), end.isoformat()
 
 
-def _custom_dates(parsed, resolved, today):
+def _custom_dates(params, parsed, resolved, today):
     start, end = _toolbar_dates(resolved, today)
-    return (
-        parsed["from"].isoformat() if parsed["from"] is not None else start,
-        parsed["to"].isoformat() if parsed["to"] is not None else end,
-    )
+    if parsed["range"] != "custom":
+        return (start, end)
+    return (_get(params, "from"), _get(params, "to"))
 
 
 def local_datetime(value):
@@ -262,7 +268,9 @@ def bucket_end(current, bucket):
     return date(current.year, 12, 31)
 
 
-def partial_buckets(start, end, bucket):
+def partial_buckets(start, end, bucket, today=None):
+    if today is None:
+        today = end
     info = {}
     for current in iter_buckets(start, end, bucket):
         final = bucket_end(current, bucket)
@@ -270,8 +278,8 @@ def partial_buckets(start, end, bucket):
         clipped_end = min(final, end)
         days = max(0, (clipped_end - clipped_start).days + 1)
         total = (final - current).days + 1
-        in_progress = final > end >= current
-        partial = days < total
+        in_progress = end == today and current <= today <= final
+        partial = days < total or in_progress
         if in_progress:
             note = gettext("in progress")
         elif partial:
@@ -342,7 +350,7 @@ def resolve_range(key, today, earliest, date_from=None, date_to=None):
         "bucket": bucket,
         "previous": previous,
         "label": period_label(start, end),
-        "partial": partial_buckets(start, end, bucket) if start else {},
+        "partial": partial_buckets(start, end, bucket, today) if start else {},
     }
 
 
@@ -378,15 +386,18 @@ def training_streaks(dates, today):
     return {"longest": longest, "current": current_streak, "last": last, "days": len(ordered)}
 
 
+def _year_chunks(start, end):
+    for year in range(start.year, end.year + 1):
+        yield max(start, date(year, 1, 1)), min(end, date(year, 12, 31))
+
+
 def series_for_range(user, metric, bucket, start, end, moving_average, program):
     if start is None or (end - start).days <= MAX_RANGE_DAYS:
         return series_data(user, metric, bucket, None, start, end, moving_average, program)
     if bucket not in {"month", "year"}:
         return series_data(user, metric, bucket, None, start, end, False, program)
     items = []
-    for year in range(start.year, end.year + 1):
-        chunk_start = max(start, date(year, 1, 1))
-        chunk_end = min(end, date(year, 12, 31))
+    for chunk_start, chunk_end in _year_chunks(start, end):
         chunk = series_data(user, metric, bucket, None, chunk_start, chunk_end, False, program)
         items.extend(chunk["items"])
     return {"bucket": bucket, "group_by": None, "count": len(items), "items": items}
@@ -442,7 +453,8 @@ def _tick_bucket_label(value, bucket, multi_year):
     if bucket == "day":
         return f"{value.day} {MONTHS[value.month - 1]}"
     if bucket == "week":
-        return f"{value.day} {MONTHS[value.month - 1]}"
+        label = f"{value.day} {MONTHS[value.month - 1]}"
+        return f"{label} {value.year}" if multi_year else label
     if bucket == "month":
         if multi_year and value.month == 1:
             return str(value.year)
@@ -761,6 +773,14 @@ def _training_load(user, resolved, program):
         tonnage[day] = tonnage.get(day, 0) + float(item["value"])
     trained = set(session_dates(user, start, end, program))
     days = [day for day in sorted(tonnage) if day in trained]
+    weekly = len(days) > TRAINING_LOAD_MAX_BARS
+    if weekly:
+        grouped = {}
+        for day in days:
+            monday = day - timedelta(days=day.weekday())
+            grouped[monday] = grouped.get(monday, 0) + tonnage[day]
+        tonnage = grouped
+        days = sorted(grouped)
     points = []
     rows = []
     for index, day in enumerate(days):
@@ -778,16 +798,23 @@ def _training_load(user, resolved, program):
         )
         rows.append({"date": short_date(day), "text": format_tonnes(tonnage[day])})
 
+    caption = (
+        gettext("Tonnage per training week from %(period)s")
+        if weekly
+        else gettext("Tonnage per training day from %(period)s")
+    ) % {"period": resolved["label"]}
     chart = bar_chart(
         points,
         unit=" t",
-        bucket="day",
+        bucket="week" if weekly else "day",
+        multi_year=start is not None and start.year != end.year,
         value_text=lambda point: format_tonnes(point["value"] * 1000),
-        aria_label=gettext("Tonnage per training day from %(period)s")
-        % {"period": resolved["label"]},
+        aria_label=caption,
     )
     return {
         "chart": chart,
+        "caption": caption,
+        "weekly": weekly,
         "rows": rows,
         "has_moving_average": len(points) >= 4 and chart["has_line"],
         "empty": chart["empty"],
@@ -816,7 +843,7 @@ def muscle_totals_card(user, start, end, program):
                 "label": gettext("Other") if row["key"] == "Other" else row["key"],
                 "sets": row["sets"],
                 "volume": format_tonnes(row["volume_kg"]),
-                "share": round(row["sets"] / total_sets * 100) if total_sets else 0,
+                "share": round(edge) - round(previous_edge),
                 "width": edge - previous_edge,
                 "color": _group_color(len(items), groups),
             }
@@ -838,7 +865,8 @@ def muscle_totals_card(user, start, end, program):
 
 def _consistency_card(user, start, end, today, program):
     dates = session_dates(user, start, end, program)
-    streaks = training_streaks(dates, today)
+    streaks = training_streaks(session_dates(user, None, end, program), today)
+    streaks["days"] = len(set(dates))
 
     heat_start = max(start, end - timedelta(days=HEATMAP_DAYS))
     grid_start = heat_start - timedelta(days=heat_start.weekday())
@@ -931,23 +959,23 @@ def _consistency_card(user, start, end, today, program):
     }
 
 
-def _best_lifts(user, start, end, program, kind, params, section="records"):
+def _best_lifts(user, start, end, program, kind, params, section="records", history_before=False):
     rows = personal_best_data(user, start, end, program, kind)["items"][:6]
     items = []
     for row in rows:
         set_date = local_datetime(row["set_time"]).date()
+        stamp = f"{set_date.day} {MONTHS[set_date.month - 1]}"
+        if set_date.year != end.year:
+            stamp = f"{stamp} {set_date.year}"
         if kind == "strength":
             value = format_kg(row["value"])
-            detail = (
-                f"{row['weight_kg']:g} kg × {row['reps']} · "
-                f"{set_date.day} {MONTHS[set_date.month - 1]}"
-            )
+            detail = f"{row['weight_kg']:g} kg × {row['reps']} · {stamp}"
         else:
             value = f"{row['value']} reps"
-            detail = f"{set_date.day} {MONTHS[set_date.month - 1]}"
+            detail = stamp
         if row["is_personal_best"]:
             badge = {"key": "pr", "text": gettext("NEW PR"), "class": "badge-success"}
-        elif row["previous_value"] is None:
+        elif row["previous_value"] is None and history_before:
             badge = {"key": "first", "text": gettext("First recorded"), "class": "badge"}
         else:
             badge = None
@@ -963,11 +991,21 @@ def _best_lifts(user, start, end, program, kind, params, section="records"):
     return {"kind": kind, "items": items}
 
 
-def _best_lifts_card(user, start, end, program, params, section="records"):
-    return {
-        "strength": _best_lifts(user, start, end, program, "strength", params, section),
-        "bodyweight": _best_lifts(user, start, end, program, "bodyweight", params, section),
+def _best_lifts_card(
+    user, start, end, program, params, section="records", kind=None, history_before=False
+):
+    kinds = ("strength", "bodyweight") if kind is None else (kind,)
+    card = {
+        current: _best_lifts(user, start, end, program, current, params, section, history_before)
+        for current in kinds
     }
+    card["rows"] = card[kind]["items"] if kind is not None else []
+    card["empty"] = (
+        gettext("No bodyweight sets in this period.")
+        if kind == "bodyweight"
+        else gettext("No weighted sets in this period.")
+    )
+    return card
 
 
 def _days_ago(value, today):
@@ -1048,9 +1086,7 @@ def _chunked_day_series(user, metric, start, end, program):
     if start is None or (end - start).days <= MAX_RANGE_DAYS:
         return series_data(user, metric, "day", None, start, end, False, program)["items"]
     items = []
-    for year in range(start.year, end.year + 1):
-        chunk_start = max(start, date(year, 1, 1))
-        chunk_end = min(end, date(year, 12, 31))
+    for chunk_start, chunk_end in _year_chunks(start, end):
         chunk = series_data(user, metric, "day", None, chunk_start, chunk_end, False, program)
         items.extend(chunk["items"])
     return items
@@ -1066,7 +1102,7 @@ def week_slots(start, end):
     return slots
 
 
-def _weekly_card(user, resolved, program, sessions_per_week):
+def _weekly_card(user, resolved, program, sessions_per_week, today):
     start = resolved["start"]
     end = resolved["end"]
     counts = {}
@@ -1074,7 +1110,7 @@ def _weekly_card(user, resolved, program, sessions_per_week):
         day = date.fromisoformat(item["bucket_start"])
         week = day - timedelta(days=day.weekday())
         counts[week] = counts.get(week, 0) + int(item["value"])
-    partial = resolved["partial"]
+    partial = partial_buckets(start, end, "week", today)
     slots = week_slots(start, end)
     points = []
     for week in slots:
@@ -1094,6 +1130,7 @@ def _weekly_card(user, resolved, program, sessions_per_week):
         points,
         unit="",
         bucket="week",
+        multi_year=start.year != end.year,
         value_text=lambda point: format_int(point["value"]),
         aria_label=gettext("Workouts per week from %(period)s") % {"period": resolved["label"]},
     )
@@ -1293,8 +1330,8 @@ def _range_notice(resolved):
     return str(RANGE_NOTICES[reason]) % {"period": resolved["label"]}
 
 
-def _range_toolbar_context(parsed, resolved, today):
-    custom_from, custom_to = _custom_dates(parsed, resolved, today)
+def _range_toolbar_context(params, parsed, resolved, today):
+    custom_from, custom_to = _custom_dates(params, parsed, resolved, today)
     return {
         "custom_from": custom_from,
         "custom_to": custom_to,
@@ -1325,6 +1362,8 @@ def build_report(user, params, today, section="overview"):
         "record_options": _record_options(parsed, section),
         "report_nav": _report_nav(parsed, section),
         "section": section,
+        "section_label": _section_label(section),
+        "reports_url": filtered_url(reverse("reports"), parsed),
         "toolbar_action": reverse(_section_name(section)),
     }
     if not has_data:
@@ -1337,12 +1376,13 @@ def build_report(user, params, today, section="overview"):
             "range": resolved,
             "period_label": resolved["label"],
             "last_session_text": _last_session_text(span["last"], today),
-            **_range_toolbar_context(parsed, resolved, today),
+            **_range_toolbar_context(params, parsed, resolved, today),
         }
     )
 
     start = resolved["start"]
     end = resolved["end"]
+    history_before = start is not None and span["first"] is not None and span["first"] < start
     previous_window = resolved["previous"]
     summary = summary_data(user, start, end, program)
     previous = (
@@ -1364,7 +1404,9 @@ def build_report(user, params, today, section="overview"):
         return context
 
     if section == "time":
-        context["weekly"] = _weekly_card(user, resolved, program, summary["sessions_per_week"])
+        context["weekly"] = _weekly_card(
+            user, resolved, program, summary["sessions_per_week"], today
+        )
         context["consistency"] = _consistency_card(user, start, end, today, program)
     elif section == "progress":
         context["set_progress"] = _exercise_progress_card(
@@ -1374,16 +1416,18 @@ def build_report(user, params, today, section="overview"):
     elif section == "balance":
         context["muscle"] = muscle_totals_card(user, start, end, program)
     elif section == "records":
-        context["best_lifts"] = _best_lifts_card(user, start, end, program, parsed, "records")
+        context["best_lifts"] = _best_lifts_card(
+            user, start, end, program, parsed, "records", parsed["kind"], history_before
+        )
     else:
         context["yearly"] = _volume_card(user, today, program)
         context["overview_highlights"] = _overview_highlights(
             context["report_nav"],
             resolved["label"],
-            _weekly_card(user, resolved, program, summary["sessions_per_week"]),
+            _weekly_card(user, resolved, program, summary["sessions_per_week"], today),
             _exercise_progress_card(user, start, end, program, today, parsed, "progress"),
             muscle_totals_card(user, start, end, program),
-            _best_lifts_card(user, start, end, program, parsed, "records"),
+            _best_lifts_card(user, start, end, program, parsed, "records", None, history_before),
         )
     return context
 
@@ -1402,13 +1446,19 @@ def build_exercise_report(user, name, params, today):
     end = resolved["end"]
     items = progress_data(user, name, start, end, "session", program)["items"]
     records = exercise_record_data(user, name, start, end, program)["items"]
+    names = (
+        owned_sets(user, start=start, end=end, program=program)
+        .values_list("exercise__name", flat=True)
+        .distinct()
+        .order_by("exercise__name")
+    )
     exercise_options = [
         {
-            "exercise": row["exercise"],
-            "url": _exercise_url(row["exercise"], parsed, section),
-            "current": row["exercise"] == name,
+            "exercise": option,
+            "url": _exercise_url(option, parsed, section),
+            "current": option == name,
         }
-        for row in exercise_progress_data(user, start, end, program)["items"]
+        for option in names
     ]
 
     uses_1rm = any(item["best_est_1rm_kg"] is not None for item in items)
@@ -1486,8 +1536,9 @@ def build_exercise_report(user, name, params, today):
         "kind": parsed["kind"],
         "toolbar_action": reverse("report_exercise", kwargs={"name": name}),
         "toolbar_section": parsed["section"],
-        **_range_toolbar_context(parsed, resolved, today),
+        **_range_toolbar_context(params, parsed, resolved, today),
         "report_nav": _report_nav(parsed, section),
+        "reports_url": filtered_url(reverse("reports"), parsed),
         "exercise_options": exercise_options,
         "metric_label": metric_label,
         "chart": chart,

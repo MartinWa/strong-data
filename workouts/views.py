@@ -34,7 +34,7 @@ from .forms import (
 )
 from .limits import MAX_UPLOAD_BYTES, MULTIPART_OVERHEAD_BYTES
 from .models import ApiToken, Exercise, ExerciseMeta, WorkoutSession, WorkoutSet
-from .reports import build_exercise_report, build_report
+from .reports import REPORT_SECTIONS, build_exercise_report, build_report
 from .services import (
     EmptyImportError,
     ImportLimitError,
@@ -387,6 +387,13 @@ def _render_report(request, section):
 
 @login_required
 def reports(request):
+    wanted = request.GET.get("section")
+    target = next((name for key, _, name in REPORT_SECTIONS if key == wanted), None)
+    if target is not None and target != "reports":
+        query = request.GET.copy()
+        query.pop("section")
+        url = reverse(target)
+        return redirect(f"{url}?{query.urlencode()}" if query else url)
     return _render_report(request, "overview")
 
 

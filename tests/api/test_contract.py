@@ -312,11 +312,13 @@ def test_owner_scoping_every_endpoint(client, bob):
         "/summary",
         "/series/volume?group_by=muscle",
         "/breakdown/muscle",
+        "/exercise-progress",
         "/records/est-1rm",
         "/records/bodyweight",
         "/records/personal-bests",
         "/yearly",
         "/yearly/pace",
+        "/yearly/weekly-sessions",
         "/sessions",
         "/sets",
     ]

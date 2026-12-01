@@ -272,6 +272,9 @@ msgstr "Kroppsvikt"
 msgid "Cancel"
 msgstr "Avbryt"
 
+msgid "calendar year"
+msgstr "kalenderår"
+
 msgid "Change"
 msgstr "Byt"
 
@@ -453,6 +456,9 @@ msgstr "Raderat %(stamp)s"
 msgid "distance out of range; stored as null"
 msgstr "distansen utanför tillåtet intervall; sparas som tomt"
 
+msgid "down"
+msgstr "ned"
+
 msgid "down %(percent)s percent"
 msgstr "ned %(percent)s procent"
 
@@ -512,6 +518,9 @@ msgstr "Filtrera pass"
 
 msgid "First recorded"
 msgstr "Första noteringen"
+
+msgid "First → last"
+msgstr "Först → sist"
 
 msgid "Fri"
 msgstr "fre"
@@ -634,7 +643,7 @@ msgstr "största ökningen %(exercise)s, %(change)s"
 msgid "Last 7 days"
 msgstr "Senaste 7 dagarna"
 
-msgid "Last change"
+msgid "Last move"
 msgstr "Senaste ändring"
 
 msgid "last session %(days)s day ago"
@@ -717,6 +726,9 @@ msgstr "namnet är för långt; raden hoppas över"
 
 msgid "Needed per week"
 msgstr "Behövs per vecka"
+
+msgid "Needs a second session to compare."
+msgstr "Behöver ett andra pass att jämföra med."
 
 msgid "negative distance; stored as null"
 msgstr "negativ distans; sparas som tomt"
@@ -1067,6 +1079,9 @@ msgstr "Andel set"
 msgid "Share of sets per muscle group: %(shares)s"
 msgstr "Andel set per muskelgrupp: %(shares)s"
 
+msgid "Show %(label)s"
+msgstr "Visa %(label)s"
+
 msgid "Show all time"
 msgstr "Visa allt"
 
@@ -1109,6 +1124,9 @@ msgstr "CSV-export från Strong"
 
 msgid "Sun"
 msgstr "sön"
+
+msgid "Switch exercise (%(count)s)"
+msgstr "Byt övning (%(count)s)"
 
 msgid "Switch to dark theme"
 msgstr "Byt till mörkt tema"
@@ -1252,6 +1270,12 @@ msgstr "Tonnage per träningsdag"
 msgid "Tonnage per training day from %(period)s"
 msgstr "Tonnage per träningsdag från %(period)s"
 
+msgid "Tonnage per training week"
+msgstr "Tonnage per träningsvecka"
+
+msgid "Tonnage per training week from %(period)s"
+msgstr "Tonnage per träningsvecka från %(period)s"
+
 msgid "Top weight"
 msgstr "Tyngsta vikt"
 
@@ -1290,6 +1314,9 @@ msgstr "oförändrat"
 
 msgid "Undo delete of %(session)s"
 msgstr "Ångra radering av %(session)s"
+
+msgid "up"
+msgstr "upp"
 
 msgid "up %(percent)s percent"
 msgstr "upp %(percent)s procent"

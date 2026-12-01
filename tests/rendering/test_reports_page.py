@@ -72,6 +72,24 @@ def range_pills(content):
     return content.split('aria-label="Date range"', 1)[1].split("</span>", 1)[0]
 
 
+@pytest.mark.parametrize("name,label", [(name, label) for name, label, _ in SECTIONS])
+def test_each_section_names_itself_in_the_title_and_the_heading(signed_in, name, label):
+    content = signed_in.get(reverse(name)).content.decode()
+    assert f"<title>{label} — Reports — strong-data</title>" in content
+    assert f"<h1>{label}</h1>" in content
+
+
+def test_the_header_reports_link_keeps_the_filters(signed_in):
+    content = signed_in.get(reverse("report_time") + CARRY_QUERY).content.decode()
+    assert 'href="/reports/?range=1y&amp;program=Push+Day&amp;kind=bodyweight"' in content
+
+
+def test_a_section_query_redirects_to_that_section(signed_in):
+    response = signed_in.get(reverse("reports") + "?section=time&range=1y")
+    assert response.status_code == 302
+    assert response["Location"] == "/reports/time/?range=1y"
+
+
 @pytest.mark.parametrize("name", SECTION_NAMES)
 def test_every_section_requires_login(client, name):
     response = client.get(reverse(name))
@@ -82,13 +100,14 @@ def test_every_section_requires_login(client, name):
 @pytest.mark.parametrize("name", SECTION_NAMES)
 def test_site_nav_marks_reports_active_on_every_section(signed_in, name):
     content = signed_in.get(reverse(name)).content.decode()
-    assert 'href="/reports/" class="active" aria-current="page"' in content
+    marker = "page" if name == "reports" else "true"
+    assert f'href="/reports/?range=90d" class="active" aria-current="{marker}"' in content
 
 
 def test_nav_marks_reports_active_on_the_drill_down(signed_in):
     drill = signed_in.get(reverse("report_exercise", kwargs={"name": "Bench Press (Barbell)"}))
     assert drill.status_code == 200
-    assert 'href="/reports/" class="active" aria-current="page"' in drill.content.decode()
+    assert 'href="/reports/?range=90d" class="active" aria-current="true"' in drill.content.decode()
 
 
 @pytest.mark.parametrize("name", SECTION_NAMES)
@@ -243,8 +262,10 @@ def test_the_overview_facts_come_from_the_section_cards(signed_in):
     assert top["label"] in facts["balance"]["fact"]
     assert f"{top['share']}%" in facts["balance"]["fact"]
 
-    records = signed_in.get(reverse("report_records")).context["best_lifts"]
-    rows = records["strength"]["items"] + records["bodyweight"]["items"]
+    strength = signed_in.get(reverse("report_records")).context["best_lifts"]
+    other_kind = reverse("report_records") + "?kind=bodyweight"
+    bodyweight = signed_in.get(other_kind).context["best_lifts"]
+    rows = strength["rows"] + bodyweight["rows"]
     prs = [row for row in rows if row["badge"] and row["badge"]["key"] == "pr"]
     assert facts["records"]["fact"].startswith(str(len(prs)))
     assert rows[0]["exercise"] in facts["records"]["detail"]
@@ -274,6 +295,15 @@ def test_invalid_custom_dates_fall_back_without_a_label(signed_in):
     )
     assert "Custom · " not in content
     assert "report-kpis" in content
+
+
+def test_a_missing_custom_date_leaves_its_input_empty(signed_in):
+    response = signed_in.get(reverse("reports") + "?range=custom&from=&to=2025-03-01")
+    content = response.content.decode()
+    assert response.context["range"]["key"] == "90d"
+    assert response.context["range"]["fallback"] == "invalid"
+    assert 'id="range-from" type="date" name="from" value=""' in content
+    assert 'id="range-to" type="date" name="to" value="2025-03-01"' in content
 
 
 @pytest.mark.parametrize("name", SECTION_NAMES)
@@ -443,7 +473,7 @@ def test_the_muscle_chart_is_a_stacked_bar_with_a_full_legend(signed_in):
     assert len(legend.split('class="muscle-row"')) - 1 == len(items)
     assert "width: " in bar
     assert round(sum(item["width"] for item in items)) == 100
-    assert round(sum(item["share"] for item in items)) in (99, 100, 101)
+    assert sum(item["share"] for item in items) == 100
     for item in items:
         assert item["label"] in legend
         assert f"{item['share']}%" in legend
@@ -496,6 +526,34 @@ def test_records_show_prs_first_records_and_drill_down_links(signed_in):
     )
     assert "Bench Press (Barbell)" in content
     assert "100 kg × 5" in content
+
+
+def test_all_time_records_do_not_badge_every_row_as_first_recorded(signed_in):
+    response = signed_in.get(reverse("report_records") + "?range=all")
+    content = response.content.decode()
+    assert response.context["best_lifts"]["rows"]
+    assert '<ul class="record-list">' in content
+    assert "First recorded" not in content
+
+
+def test_the_streak_is_not_cut_by_the_selected_range(client, db):
+    today = timezone.localdate()
+    days = "".join(
+        row(today - timedelta(days=offset), "Push", "30m", "Bench Press", 1, 80, 5)
+        for offset in range(20)
+    )
+    user = get_user_model().objects.create_user(username="streaker", password="x")
+    import_workouts_csv(user, HEADER + days)
+    client.force_login(user)
+
+    streaks = client.get(reverse("report_time") + "?range=7d").context["consistency"]["streaks"]
+    assert streaks["current"] == 20
+    assert streaks["days"] == 7
+
+
+def test_the_year_card_says_which_year_it_shows(signed_in):
+    content = signed_in.get(reverse("reports") + "?range=7d").content.decode()
+    assert f"{timezone.localdate().year} · calendar year" in content
 
 
 def test_the_records_pills_switch_the_list(signed_in):
@@ -736,7 +794,9 @@ def test_weekly_chart_covers_the_whole_resolved_range(client, db):
     assert weekly["chart"]["slots"] == len(bars) == len(slots)
     drawn = [bar for bar in bars if not bar["empty"]]
     assert len(drawn) == 2
-    assert all(bar["title"].endswith(": 1") for bar in drawn)
+    assert all(": 1" in bar["title"] for bar in drawn)
+    assert "partial week" in drawn[0]["title"]
+    assert "partial" not in drawn[1]["title"]
     assert "year" not in weekly["chart"]["aria_label"].lower()
 
 
@@ -773,6 +833,13 @@ def test_set_progress_card_lists_exercises_in_the_range(signed_in):
     assert first["best"].endswith("kg")
     assert first["best_1rm"].endswith("kg")
     assert first["url"].startswith("/reports/exercise/")
+
+    changes = [row["last_change"] for row in card["rows"] if row["last_change"]]
+    assert changes
+    for change in changes:
+        assert f'<span class="visually-hidden">{change["direction"]}</span>' in content
+    assert "First → last" in content
+    assert "Last move" in content
 
 
 def test_set_progress_card_is_empty_without_sets(client, db):
@@ -853,10 +920,10 @@ def test_the_exercise_page_shares_the_section_pills_and_lists_exercises(signed_i
     ).content.decode()
     nav = nav_block(content)
     assert nav.count('class="segmented-item') == len(SECTIONS)
-    assert nav.count('aria-current="page"') == 1
+    assert nav.count('aria-current="location"') == 1
     assert (
-        'class="segmented-item is-current" href="/reports/progress/?range=90d" aria-current="page">'
-        "Progress" in nav
+        'class="segmented-item is-current" href="/reports/progress/?range=90d" '
+        'aria-current="location">Progress' in nav
     )
     assert "← Reports" not in content
     assert "report-back" not in content
@@ -879,7 +946,7 @@ def test_the_exercise_page_falls_back_to_the_progress_section(signed_in):
         reverse("report_exercise", kwargs={"name": "Bench Press (Barbell)"})
     ).content.decode()
     nav = nav_block(content)
-    assert 'href="/reports/progress/?range=90d" aria-current="page"' in nav
+    assert 'href="/reports/progress/?range=90d" aria-current="location"' in nav
 
 
 def test_the_records_drill_down_marks_the_records_section(signed_in):
@@ -888,8 +955,8 @@ def test_the_records_drill_down_marks_the_records_section(signed_in):
     ).content.decode()
     nav = nav_block(content)
     assert (
-        'class="segmented-item is-current" href="/reports/records/?range=90d" aria-current="page">'
-        "Records" in nav
+        'class="segmented-item is-current" href="/reports/records/?range=90d" '
+        'aria-current="location">Records' in nav
     )
 
 
