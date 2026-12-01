@@ -22,6 +22,7 @@
   </div>
   <input type="hidden" name="range" value="{{ range_key }}">
   {% if kind != "strength" %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+  {% if toolbar_section %}<input type="hidden" name="section" value="{{ toolbar_section }}">{% endif %}
   {% if range_key == "custom" %}<input type="hidden" name="from" value="{{ custom_from }}"><input type="hidden" name="to" value="{{ custom_to }}">{% endif %}
   <div class="filters-actions">
     <button class="btn btn-primary btn-sm" type="submit">{% translate "Apply" %}</button>
@@ -33,6 +34,7 @@
     <input type="hidden" name="range" value="custom">
     {% if selected_program %}<input type="hidden" name="program" value="{{ selected_program }}">{% endif %}
     {% if kind != "strength" %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+    {% if toolbar_section %}<input type="hidden" name="section" value="{{ toolbar_section }}">{% endif %}
     <div class="range-field">
       <label for="range-from">{% translate "From" %}</label>
       <input id="range-from" type="date" name="from" value="{{ custom_from }}">
@@ -44,3 +46,9 @@
     <button class="btn btn-primary btn-sm" type="submit">{% translate "Apply" %}</button>
   </form>
 </div>
+
+{% if range_notice %}
+<div class="notice report-notice">
+  <p>{{ range_notice }}</p>
+</div>
+{% endif %}

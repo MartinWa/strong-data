@@ -465,6 +465,18 @@ def test_every_muscle_segment_and_swatch_reads_its_rows_own_colour(signed_in):
         assert color in bar
 
 
+def test_swedish_muscle_segments_keep_css_decimal_points(signed_in, settings):
+    signed_in.cookies[settings.LANGUAGE_COOKIE_NAME] = "sv"
+    response = signed_in.get(reverse("report_balance"))
+    widths = re.findall(
+        r'class="muscle-segment" style="width: ([\d.,]+)%;', response.content.decode()
+    )
+
+    assert len(widths) == len(response.context["muscle"]["items"]) > 1
+    assert any("." in width for width in widths)
+    assert all("," not in width for width in widths)
+
+
 def test_the_weekly_chart_skips_the_rect_for_a_week_without_sessions(signed_in):
     response = signed_in.get(reverse("report_time") + "?range=90d")
     chart = response.context["weekly"]["chart"]

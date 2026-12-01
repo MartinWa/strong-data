@@ -193,8 +193,8 @@ def _report_nav(parsed, active):
 
 
 def _toolbar_dates(resolved, today):
-    start = resolved["start"] if resolved is not None else None
-    end = resolved["end"] if resolved is not None else today
+    start = resolved["start"]
+    end = resolved["end"]
     if start is None:
         start = today - timedelta(days=29)
     return start.isoformat(), end.isoformat()
@@ -473,7 +473,7 @@ def bar_chart(points, *, unit="", bucket="week", multi_year=False, value_text=No
     ticks = axis_ticks(maximum, unit)
     count = len(points)
     slot = plot_width / count if count else plot_width
-    bar_width = max(3.0, slot * 0.62)
+    bar_width = slot * 0.62
     bars = []
     ma_points = []
     for index, point in enumerate(points):
@@ -1066,7 +1066,9 @@ def week_slots(start, end):
     return slots
 
 
-def _weekly_card(user, start, end, program, resolved):
+def _weekly_card(user, resolved, program, sessions_per_week):
+    start = resolved["start"]
+    end = resolved["end"]
     counts = {}
     for item in _chunked_day_series(user, "sessions", start, end, program):
         day = date.fromisoformat(item["bucket_start"])
@@ -1096,13 +1098,12 @@ def _weekly_card(user, start, end, program, resolved):
         aria_label=gettext("Workouts per week from %(period)s") % {"period": resolved["label"]},
     )
     sessions = sum(counts.values())
-    weeks = len(slots)
     return {
         "chart": chart,
         "has_data": any(counts.values()),
         "empty": chart["empty"],
         "sessions": format_int(sessions),
-        "per_week": _rate(sessions / weeks) if weeks else "—",
+        "per_week": _rate(sessions_per_week),
         "best_week": format_int(max(counts.values(), default=0)),
     }
 
@@ -1292,6 +1293,16 @@ def _range_notice(resolved):
     return str(RANGE_NOTICES[reason]) % {"period": resolved["label"]}
 
 
+def _range_toolbar_context(parsed, resolved, today):
+    custom_from, custom_to = _custom_dates(parsed, resolved, today)
+    return {
+        "custom_from": custom_from,
+        "custom_to": custom_to,
+        "range_options": _options(RANGE_KEYS, RANGE_LABELS, resolved["key"]),
+        "range_notice": _range_notice(resolved),
+    }
+
+
 def _comparison_text(resolved):
     label = RANGE_COMPARISON_LABELS.get(resolved["key"])
     if label is None:
@@ -1305,40 +1316,30 @@ def build_report(user, params, today, section="overview"):
     owned = WorkoutSession.objects.filter(owner=user)
     has_data = owned.exists()
     programs = list(owned.values_list("program", flat=True).distinct().order_by("program"))
-    custom_from, custom_to = _custom_dates(parsed, None, today)
     context = {
         "has_data": has_data,
         "programs": programs,
         "selected_program": parsed["program"],
         "range_key": parsed["range"],
         "kind": parsed["kind"],
-        "custom_from": custom_from,
-        "custom_to": custom_to,
-        "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
         "record_options": _record_options(parsed, section),
         "report_nav": _report_nav(parsed, section),
         "section": section,
         "toolbar_action": reverse(_section_name(section)),
-        "range_notice": "",
     }
     if not has_data:
         return context
 
     span = session_span(user, program)
     resolved = resolve_range(parsed["range"], today, span["first"], parsed["from"], parsed["to"])
-    custom_from, custom_to = _custom_dates(parsed, resolved, today)
     context.update(
         {
             "range": resolved,
             "period_label": resolved["label"],
             "last_session_text": _last_session_text(span["last"], today),
-            "custom_from": custom_from,
-            "custom_to": custom_to,
+            **_range_toolbar_context(parsed, resolved, today),
         }
     )
-    if resolved.get("fallback"):
-        context["range_notice"] = _range_notice(resolved)
-        context["range_options"] = _options(RANGE_KEYS, RANGE_LABELS, resolved["key"])
 
     start = resolved["start"]
     end = resolved["end"]
@@ -1363,7 +1364,7 @@ def build_report(user, params, today, section="overview"):
         return context
 
     if section == "time":
-        context["weekly"] = _weekly_card(user, start, end, program, resolved)
+        context["weekly"] = _weekly_card(user, resolved, program, summary["sessions_per_week"])
         context["consistency"] = _consistency_card(user, start, end, today, program)
     elif section == "progress":
         context["set_progress"] = _exercise_progress_card(
@@ -1379,7 +1380,7 @@ def build_report(user, params, today, section="overview"):
         context["overview_highlights"] = _overview_highlights(
             context["report_nav"],
             resolved["label"],
-            _weekly_card(user, start, end, program, resolved),
+            _weekly_card(user, resolved, program, summary["sessions_per_week"]),
             _exercise_progress_card(user, start, end, program, today, parsed, "progress"),
             muscle_totals_card(user, start, end, program),
             _best_lifts_card(user, start, end, program, parsed, "records"),
@@ -1396,7 +1397,6 @@ def build_exercise_report(user, name, params, today):
     programs = list(owned.values_list("program", flat=True).distinct().order_by("program"))
     span = session_span(user, program)
     resolved = resolve_range(parsed["range"], today, span["first"], parsed["from"], parsed["to"])
-    custom_from, custom_to = _custom_dates(parsed, resolved, today)
     section = parsed["section"] or "progress"
     start = resolved["start"]
     end = resolved["end"]
@@ -1484,10 +1484,9 @@ def build_exercise_report(user, name, params, today):
         "range": resolved,
         "period_label": resolved["label"],
         "kind": parsed["kind"],
-        "custom_from": custom_from,
-        "custom_to": custom_to,
         "toolbar_action": reverse("report_exercise", kwargs={"name": name}),
-        "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
+        "toolbar_section": parsed["section"],
+        **_range_toolbar_context(parsed, resolved, today),
         "report_nav": _report_nav(parsed, section),
         "exercise_options": exercise_options,
         "metric_label": metric_label,

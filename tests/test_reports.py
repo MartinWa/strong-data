@@ -327,6 +327,16 @@ def test_bar_chart_marks_partial_bars_and_stays_finite():
         assert all(isinstance(bar[key], float) for key in ("x", "y", "width", "height"))
 
 
+def test_daily_bars_do_not_overlap_in_a_long_range():
+    points = [{"date": TODAY - timedelta(days=299 - day), "value": 1} for day in range(300)]
+    bars = bar_chart(points, bucket="day")["bars"]
+
+    assert len(bars) == 300
+    assert all(bar["width"] > 0 for bar in bars)
+    for current, following in zip(bars, bars[1:], strict=False):
+        assert current["x"] + current["width"] < following["x"]
+
+
 def test_bar_chart_zero_series_collapses_to_a_one_unit_axis():
     points = [{"date": date(2026, 1, 5), "value": 0}]
     chart = bar_chart(points, unit="t", bucket="week", aria_label="Volume")
@@ -598,6 +608,19 @@ def test_week_slots_list_every_iso_week_in_the_range_in_order():
     assert slots[0] <= TODAY - timedelta(days=89) < slots[0] + timedelta(days=7)
     assert slots[-1] <= TODAY < slots[-1] + timedelta(days=7)
     assert all(b - a == timedelta(days=7) for a, b in zip(slots, slots[1:], strict=False))
+
+
+@pytest.mark.django_db
+def test_weekly_rate_uses_exact_days_across_two_week_slots():
+    user = make_user()
+    make_session(user, TODAY - timedelta(days=1))
+    make_session(user, TODAY)
+
+    context = build_report(user, {"range": "7d"}, TODAY, section="time")
+    weekly = context["weekly"]
+    headline = next(card for card in context["kpis"] if card["key"] == "per-week")
+    assert weekly["chart"]["slots"] == 2
+    assert weekly["per_week"] == headline["value"] == "2.0"
 
 
 @pytest.mark.django_db

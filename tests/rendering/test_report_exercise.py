@@ -99,7 +99,7 @@ def test_the_drill_down_shares_the_toolbar_and_posts_back_to_itself(client, weig
     client.force_login(weighted_user)
     response = client.get(
         reverse("report_exercise", kwargs={"name": "Bench Press (Barbell)"})
-        + "?range=custom&from=2025-01-01&to=2025-01-31"
+        + "?range=custom&from=2025-01-01&to=2025-01-31&section=records"
     )
     assert response.status_code == 200
     content = response.content.decode()
@@ -110,7 +110,36 @@ def test_the_drill_down_shares_the_toolbar_and_posts_back_to_itself(client, weig
     assert 'id="custom-range-popover"' in content
     assert "Custom · 1 Jan – 31 Jan 2025" in content
     assert 'id="range-from" type="date" name="from" value="2025-01-01"' in content
+    program_form, custom_form = content.split('class="report-toolbar filters"', 1)[1].split(
+        'id="custom-range-popover"', 1
+    )
+    for form in (program_form, custom_form):
+        assert '<input type="hidden" name="section" value="records">' in form.split("</form>", 1)[0]
     assert response.context["range"]["key"] == "custom"
+
+
+@pytest.mark.parametrize(
+    "date_from,date_to,notice",
+    [
+        ("2025-01-31", "2025-01-01", "From has to be on or before To"),
+        ("1900-01-01", "2025-01-31", "That window is longer than the five-year limit"),
+    ],
+)
+def test_the_drill_down_shows_the_custom_range_fallback(
+    client, weighted_user, date_from, date_to, notice
+):
+    client.force_login(weighted_user)
+    response = client.get(
+        reverse("report_exercise", kwargs={"name": "Bench Press (Barbell)"}),
+        {"range": "custom", "from": date_from, "to": date_to},
+    )
+    content = response.content.decode()
+
+    assert response.context["range"]["key"] == "90d"
+    assert notice in content
+    assert 'href="?range=90d" aria-current="true">90 days' in content
+    assert f'id="range-from" type="date" name="from" value="{date_from}"' in content
+    assert f'id="range-to" type="date" name="to" value="{date_to}"' in content
 
 
 def test_per_session_table_sits_beside_the_line_chart(client, weighted_user):

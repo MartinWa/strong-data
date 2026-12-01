@@ -46,8 +46,6 @@ records, muscle-group corrections and a token-authenticated API.
 
 **Reports** turn the stored history into totals, load, muscle balance, consistency, records and a yearly comparison, split into five sections you switch between — [Reports](docs/usage.md#reports).
 
-![The reports page: headline totals, training load, muscle balance, consistency, records and the yearly comparison](docs/images/reports.png)
-
 **The API** reads the same data back with a bearer token — [API tokens](docs/usage.md#api-tokens).
 
 ![The tokens page: named tokens with prefix, creation date, expiry and status](docs/images/tokens.png)

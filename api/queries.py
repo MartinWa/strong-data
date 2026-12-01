@@ -553,6 +553,7 @@ def exercise_progress_data(user, start, end, program):
         "exercise__name",
         "session_id",
         "session__session_date",
+        "session__start_time",
         "volume_kg",
         "reps",
         "est_1rm_kg",
@@ -568,7 +569,8 @@ def exercise_progress_data(user, start, end, program):
         groups.sort(
             key=lambda rows: (
                 rows[0]["session__session_date"],
-                min(row["volume_kg"] or Decimal(0) for row in rows),
+                rows[0]["session__start_time"],
+                rows[0]["session_id"],
             )
         )
         points = []
@@ -951,19 +953,19 @@ def curve_data(user, year, years, as_of, program):
     return {"year": year, "years": years, "count": len(items), "items": items}
 
 
+def _iso_weeks(year):
+    return date(year, 12, 28).isocalendar()[1]
+
+
 def _week_bounds(years, year, cutoff):
     bounds = Q()
     for value in years:
+        final = cutoff if value == year else date.fromisocalendar(value, _iso_weeks(value), 7)
         bounds |= Q(
-            session_date__gte=date(value, 1, 1) - timedelta(days=7),
-            session_date__lte=(cutoff if value == year else date(value, 12, 31))
-            + timedelta(days=7),
+            session_date__gte=date.fromisocalendar(value, 1, 1),
+            session_date__lte=final,
         )
     return bounds
-
-
-def _iso_weeks(year):
-    return date(year, 12, 28).isocalendar()[1]
 
 
 def weekly_sessions_data(user, year, years, as_of, program):

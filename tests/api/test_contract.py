@@ -463,6 +463,24 @@ def test_exercise_progress_summary(auth):
     assert chest["last_change_date"] is None
 
 
+def test_exercise_progress_orders_same_day_workouts_by_start_time(client, db):
+    make_user(
+        "same-day-progress",
+        "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE\n"
+        "2026-01-05 18:00:00,Evening,30m,Bench Press,1,80,5,0,0,\n"
+        "2026-01-05 09:00:00,Morning,30m,Bench Press,1,100,5,0,0,\n",
+        "synthetic-same-day-progress",
+    )
+
+    response = client.get(
+        BASE + "/exercise-progress", HTTP_AUTHORIZATION="Bearer synthetic-same-day-progress"
+    )
+    item = response.json()["items"][0]
+    assert item["first_value"] == 500
+    assert item["last_value"] == 400
+    assert item["last_change_direction"] == "down"
+
+
 def test_exercise_progress_filters_and_guards(auth):
     push = auth.get(BASE + "/exercise-progress?program=Push Day").json()
     assert [row["exercise"] for row in push["items"]] == [
@@ -518,6 +536,40 @@ def test_weekly_sessions_buckets_by_iso_week(auth):
     assert current[-1]["week"] == 9
     assert current[-1]["week_start"] == "2026-02-23"
     assert sum(row["sessions"] for row in current) == 3
+
+
+def test_weekly_sessions_excludes_workouts_later_in_the_cutoff_week(auth):
+    body = auth.get(BASE + "/yearly/weekly-sessions?as_of=2026-01-05&years=2026").json()
+
+    assert body["count"] == 2
+    assert body["items"][-1] == {
+        "year": 2026,
+        "week": 2,
+        "week_start": "2026-01-05",
+        "sessions": 1,
+    }
+
+
+def test_weekly_sessions_keeps_workouts_in_their_iso_year_at_new_year(client, db):
+    make_user(
+        "iso-weeks",
+        "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE\n"
+        "2021-01-01 09:00:00,Upper,30m,Bench Press,1,80,5,0,0,\n"
+        "2021-01-04 09:00:00,Upper,30m,Bench Press,1,80,5,0,0,\n",
+        "synthetic-iso-weeks",
+    )
+
+    response = client.get(
+        BASE + "/yearly/weekly-sessions?as_of=2021-01-04&years=2020,2021",
+        HTTP_AUTHORIZATION="Bearer synthetic-iso-weeks",
+    )
+    items = response.json()["items"]
+    assert [
+        (item["year"], item["week"], item["sessions"]) for item in items if item["sessions"]
+    ] == [
+        (2020, 53, 1),
+        (2021, 1, 1),
+    ]
 
 
 def test_weekly_sessions_defaults_and_program_filter(auth):
