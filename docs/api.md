@@ -129,14 +129,15 @@ curl -fsS -X POST -H "Authorization: Bearer <secret>" \
 The response counts what happened, using the same numbers as the import message in
 the web UI: `added_sessions` and `added_sets` are new rows, `skipped_sessions` and
 `skipped_sets` cover sessions and sets that were already stored or repeated inside
-the file, `conflicted` counts sets the file changes but the stored values win, and
-`exercises` counts exercise names seen for the first time. The bearer token is the
+the file, `conflicted` counts sets the file changes but the stored values win (they
+are part of `skipped_sets`, not extra), and `exercises` counts the distinct exercise
+names the file contains, new or not. The bearer token is the
 whole authentication: no session cookie and no CSRF token is involved, so any HTTP
 client can post.
 
 The declared request body is capped at 10 MB, and the whole body counts — the
 multipart envelope is not free, so a file that just fits the web UI's 10 MB limit
-may be rejected here. A body that is not `multipart/form-data` is `415
+may be rejected here. A non-empty body that is not `multipart/form-data` is `415
 unsupported_media_type`; a file that is not UTF-8 text or not a Strong export is
 `422 validation_error` with the same message the preview would show and a `null`
 `details`.

@@ -66,7 +66,9 @@ class ApiResponseMiddleware:
         if size > MAX_BODY_BYTES:
             return error_response(413, "payload_too_large", "Request body exceeds 10 MB")
         if request.method not in {"GET", "HEAD"} and not _is_import_post(request, path):
-            return error_response(405, "method_not_allowed", "This API is read-only")
+            return error_response(
+                405, "method_not_allowed", "This endpoint does not accept that method"
+            )
         media_type = _expected_media_type(path)
         if size > 0 and not (request.content_type or "").startswith(media_type):
             return error_response(

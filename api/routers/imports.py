@@ -20,7 +20,7 @@ def import_csv(request, csv_file: UploadedFile = File(...)):
         raw = csv_file.read().decode("utf-8-sig")
         result = import_workouts_csv(request.auth, raw)
     except UnicodeDecodeError:
-        raise ApiError(422, "validation_error", "The file is not UTF-8 text") from None
+        raise ApiError(422, "validation_error", "The file is not UTF-8 text.") from None
     except (EmptyImportError, ImportLimitError, InvalidCSVError) as exc:
         raise ApiError(422, "validation_error", str(exc)) from exc
     return {
