@@ -13,7 +13,7 @@
 </p>
 
 Self-hosted import of your Strong workout CSV into a private SQLite database, with
-a server-rendered web UI and a read-only JSON API.
+a server-rendered web UI and a token-authenticated JSON API.
 
 Strong has no API and no way to get your training history out except its own CSV
 export. This app imports that export, keeps it in one SQLite file you own, and
@@ -32,11 +32,12 @@ records, muscle-group corrections and a token-authenticated API.
 - English and Swedish interface, chosen in the account menu and kept in a cookie:
   display numbers and the month and weekday names in report copy follow the
   language, table dates stay ISO, and the admin and the API stay English
-- Read-only, versioned, owner-scoped API with a generated OpenAPI reference
+- Versioned, owner-scoped read API with a generated OpenAPI reference, plus a
+  token-authenticated CSV import endpoint a phone Shortcut can call
 
 ## What it looks like
 
-**Importing** is always two steps: preview first, confirm to write — [Import an export](docs/usage.md#import-an-export).
+**Importing** in the web UI is two steps: preview first, confirm to write — [Import an export](docs/usage.md#import-an-export).
 
 ![The import preview: the sessions in the file and a sample of their sets](docs/images/import-preview.png)
 

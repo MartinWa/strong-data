@@ -1,8 +1,9 @@
 import logging
 
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, RequestDataTooBig, SuspiciousOperation
 from django.db import OperationalError
 from django.http import Http404
+from django.http.multipartparser import MultiPartParserError
 from ninja import NinjaAPI
 from ninja.errors import AuthenticationError, AuthorizationError, HttpError, ValidationError
 from ninja.schema import NinjaGenerateJsonSchema
@@ -50,7 +51,7 @@ def _from_status(status, message=None, details=None):
 api = DocumentedNinjaAPI(
     title="strong-data API",
     version="1.0.0",
-    description="Read-only, owner-scoped workout data API.",
+    description="Owner-scoped workout data API: reads, plus Strong CSV import.",
     openapi_url="/openapi.json",
     docs_url="/docs",
     urls_namespace="api-v1",
@@ -79,6 +80,14 @@ def _handle_permission(request, exc):
     return _from_status(403)
 
 
+def _handle_bad_request(request, exc):
+    return _from_status(400)
+
+
+def _handle_too_large(request, exc):
+    return _from_status(413)
+
+
 def _handle_operational(request, exc):
     if is_transient_db_error(exc):
         logger.warning("Transient database failure: %s", exc)
@@ -99,5 +108,8 @@ api.add_exception_handler(HttpError, _handle_http_error)
 api.add_exception_handler(ValidationError, _handle_validation)
 api.add_exception_handler(Http404, _handle_404)
 api.add_exception_handler(PermissionDenied, _handle_permission)
+api.add_exception_handler(RequestDataTooBig, _handle_too_large)
+api.add_exception_handler(MultiPartParserError, _handle_bad_request)
+api.add_exception_handler(SuspiciousOperation, _handle_bad_request)
 api.add_exception_handler(OperationalError, _handle_operational)
 api.add_exception_handler(Exception, _handle_unexpected)

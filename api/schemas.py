@@ -25,6 +25,15 @@ class MeOut(Envelope):
     username: str
 
 
+class ImportOut(Envelope):
+    added_sessions: int
+    skipped_sessions: int
+    added_sets: int
+    skipped_sets: int
+    conflicted: int
+    exercises: int
+
+
 class ValuesOut(Envelope):
     items: list[str]
     count: int

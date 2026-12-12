@@ -478,17 +478,14 @@ def test_token_actions_require_post_and_are_owner_scoped(client):
 
 
 @pytest.mark.django_db
-def test_tokens_empty_state_points_at_the_import_first(client):
+def test_tokens_empty_state_points_at_both_uses(client):
     user = get_user_model().objects.create_user(username="alice", password="x")
     client.force_login(user)
 
     content = client.get(reverse("tokens")).content.decode()
-    assert "Import a CSV first, then create a token" in content
 
-    import_workouts_csv(user, CSV)
-    content = client.get(reverse("tokens")).content.decode()
-    assert "Create one below to read your data over the API." in content
-    assert "Import a CSV first" not in content
+    assert "No tokens yet." in content
+    assert "Create one below to read your data over the API, or to import an export" in content
 
 
 @pytest.mark.django_db
