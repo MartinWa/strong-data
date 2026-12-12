@@ -43,6 +43,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "S"]
 "tests/**" = ["S101", "S105", "S106"]
 "tests/settings.py" = ["E402", "F403", "F405", "S101", "S105", "S106"]
 "strong_data/settings.py" = ["S105"]
+"strong_data/version.py" = ["S607"]
 "tools/*.py" = ["S101", "S104", "S310", "S603", "S606", "S607"]
 
 [tool.pytest.ini_options]
