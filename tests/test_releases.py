@@ -134,9 +134,12 @@ def test_update_available_is_none_when_the_check_is_disabled(settings, monkeypat
     assert releases.update_available() is None
 
 
-def test_update_available_is_none_for_a_non_release_version(settings, monkeypatch):
+@pytest.mark.parametrize(
+    "version", ["development", "dev-abc1234", "1.2.3-4-gabc1234", "1.2.3-dirty"]
+)
+def test_update_available_is_none_for_a_non_release_version(settings, monkeypatch, version):
     settings.UPDATE_CHECK_ENABLED = True
-    monkeypatch.setattr(releases, "app_version", lambda: "development")
+    monkeypatch.setattr(releases, "app_version", lambda: version)
     monkeypatch.setattr(releases, "latest_version", lambda: (9, 9, 9))
 
     assert releases.update_available() is None

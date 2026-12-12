@@ -26,6 +26,16 @@ also switch the login rate limiter off (`AXES_ENABLED = False`), so no suite
 throttles itself; `tests/test_rate_limiting.py` turns it back on with
 `override_settings` for its own cases.
 
+The version the footer reports comes from `STRONG_VERSION` when it is set, otherwise
+from `git describe --tags` of the checkout itself, and reads `development` outside a
+working copy or when git cannot answer. A checkout therefore reports what it really
+is: `1.2.3` on the tag, `1.2.3-dirty` with local changes, `1.2.3-4-gabc1234` four
+commits past it, and `dev-abc1234` on an untagged commit. `project.version` in
+`pyproject.toml` is not read at runtime, so it cannot make a build claim a release it
+was not cut from. Because that value is read once and cached, `tests/settings.py`
+pins `STRONG_VERSION` to `0.1.0` so the suite does not depend on the tag the
+developer happens to be standing on.
+
 ## Commands
 
 ```sh
