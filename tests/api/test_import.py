@@ -1,6 +1,10 @@
+from unittest import mock
+
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
 from django.test import Client
 
+from tests.api.conftest import SECRET
 from tests.api.test_guards import assert_error
 from workouts.models import WorkoutSession
 
@@ -10,9 +14,9 @@ NEW_CSV = HEADER + "2026-04-01 09:00:00,Leg Day #1,50m,Squat (Barbell),1,100,5,0
 BOB_CSV = HEADER + "2026-04-02 09:00:00,Leg Day #1,50m,Deadlift (Barbell),1,120,3,0,0,9.0\n"
 
 
-def upload(client, text, name="strong.csv"):
+def upload(client, text, name="strong.csv", path=""):
     return client.post(
-        BASE + "/imports",
+        BASE + "/imports" + path,
         {"csv_file": SimpleUploadedFile(name, text.encode(), content_type="text/csv")},
     )
 
@@ -105,3 +109,56 @@ def test_import_appears_in_the_schema(auth):
 
     assert "post" in paths["/api/v1/imports"]
     assert "multipart/form-data" in paths["/api/v1/imports"]["post"]["requestBody"]["content"]
+
+
+def test_import_works_without_a_csrf_token(alice):
+    client = Client(enforce_csrf_checks=True)
+    client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {SECRET}"
+
+    assert upload(client, NEW_CSV).status_code == 200
+
+
+def test_import_rejects_unknown_query_parameters(auth, alice):
+    before = WorkoutSession.objects.filter(owner=alice).count()
+
+    assert_error(upload(auth, NEW_CSV, path="?dry_run=true"), 422, "validation_error")
+    assert WorkoutSession.objects.filter(owner=alice).count() == before
+
+
+def test_import_needs_the_file_part(auth):
+    assert_error(auth.post(BASE + "/imports", {}), 422, "validation_error")
+    assert_error(auth.post(BASE + "/imports", {"csv_file": NEW_CSV}), 422, "validation_error")
+
+
+def test_import_reports_a_malformed_multipart_body_as_a_bad_request(auth):
+    response = auth.generic(
+        "POST", BASE + "/imports", data=b"junk", content_type="multipart/form-data"
+    )
+
+    assert_error(response, 400, "bad_request")
+
+
+def test_import_reports_an_oversized_form_field_as_payload_too_large(auth):
+    response = auth.post(BASE + "/imports", {"csv_file": "x" * (3 * 1024 * 1024)})
+
+    assert_error(response, 413, "payload_too_large")
+
+
+def test_import_reports_a_concurrent_import_as_a_conflict(auth):
+    with mock.patch(
+        "api.routers.imports.import_workouts_csv",
+        side_effect=IntegrityError("UNIQUE constraint failed"),
+    ):
+        body = assert_error(upload(auth, NEW_CSV), 409, "conflict")
+
+    assert "retry" in body["error"]["message"].lower()
+
+
+def test_import_rejects_an_anonymous_malformed_body_before_parsing_it():
+    client = Client()
+
+    assert_error(
+        client.generic("POST", BASE + "/imports", data=b"junk", content_type="multipart/form-data"),
+        401,
+        "invalid_credentials",
+    )

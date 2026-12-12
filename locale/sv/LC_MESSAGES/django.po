@@ -352,8 +352,10 @@ msgstr "Skapa"
 msgid "Create a token"
 msgstr "Skapa en token"
 
-msgid "Create one below to read your data over the API."
-msgstr "Skapa en nedan för att läsa dina data via API:et."
+msgid "Create one below to read your data over the API, or to import an export from a phone."
+msgstr ""
+"Skapa en nedan för att läsa dina data via API:et, eller för att importera en "
+"export från en telefon."
 
 msgid "Created"
 msgstr "Skapad"
@@ -559,11 +561,6 @@ msgstr "Så exporterar du från Strong"
 
 msgid "Import a CSV export"
 msgstr "Importera en CSV-export"
-
-msgid "Import a CSV first, then create a token to read it over the API."
-msgstr ""
-"Importera en CSV först och skapa sedan en token för att läsa data via "
-"API:et."
 
 msgid ""
 "Import a CSV first; the guessed muscle groups appear here, ready to correct."

@@ -138,9 +138,20 @@ client can post.
 The declared request body is capped at 10 MB, and the whole body counts — the
 multipart envelope is not free, so a file that just fits the web UI's 10 MB limit
 may be rejected here. A non-empty body that is not `multipart/form-data` is `415
-unsupported_media_type`; a file that is not UTF-8 text or not a Strong export is
-`422 validation_error` with the same message the preview would show and a `null`
-`details`.
+unsupported_media_type`; a malformed multipart body, such as a `Content-Type`
+without a boundary, is `400 bad_request`; a form field too large to hold in
+memory is `413 payload_too_large`, so send `csv_file` as a file part and not as a
+text field.
+
+A file that is not UTF-8 text or not a Strong export is `422 validation_error`
+with the import service's own message in `error.message` and a `null` `details`
+(an export with no usable rows says `CSV export contains no importable sets`); a
+missing `csv_file`, or one posted as text instead of a file, is `422
+validation_error` with the validator's `details`. Two imports that reach the
+database at the same instant can still collide: that is `409 conflict`, and
+re-posting the same file merges the rest. The route reads no query parameters, so
+any `?` parameter is `422 validation_error` — a `?dry_run` or `?preview` is refused
+rather than ignored.
 
 ## Collections
 

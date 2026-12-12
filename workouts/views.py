@@ -695,7 +695,6 @@ def tokens(request):
             "form": form,
             "secret": secret,
             "created_name": created_name,
-            "has_sessions": WorkoutSession.objects.filter(owner=request.user).exists(),
             "hide_language_form": secret is not None,
         },
     )
