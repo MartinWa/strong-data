@@ -10,13 +10,30 @@
       <caption class="visually-hidden">{% blocktranslate trimmed with period=period_label %}Best set per exercise in {{ period }}{% endblocktranslate %}</caption>
       <thead>
         <tr>
-          <th scope="col">{% translate "Exercise" %}</th>
-          <th scope="col" class="num">{% translate "Sessions" %}</th>
-          <th scope="col" class="num">{% translate "Sets" %}</th>
-          <th scope="col" class="num">{% translate "Best set" %}</th>
-          <th scope="col">{% translate "First → last" %}</th>
-          <th scope="col">{% translate "Last move" %}</th>
-          <th scope="col" class="num">{% translate "Best 1RM" %}</th>
+          {% with h=set_progress.sort.headers.exercise %}
+          <th scope="col"{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a href="{{ h.url }}">{% translate "Exercise" %}{% if h.current %}<span aria-hidden="true"> ↑</span>{% endif %}</a></th>
+          {% endwith %}
+          {% with h=set_progress.sort.headers.sessions %}
+          <th scope="col" class="num"{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a href="{{ h.url }}">{% translate "Sessions" %}{% if h.current %}<span aria-hidden="true"> ↓</span>{% endif %}</a></th>
+          {% endwith %}
+          {% with h=set_progress.sort.headers.sets %}
+          <th scope="col" class="num"{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a href="{{ h.url }}">{% translate "Sets" %}{% if h.current %}<span aria-hidden="true"> ↓</span>{% endif %}</a></th>
+          {% endwith %}
+          {% with h=set_progress.sort.headers.tonnage %}
+          <th scope="col" class="num"{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a href="{{ h.url }}">{% translate "Tonnage in range" %}{% if h.current %}<span aria-hidden="true"> ↓</span>{% endif %}</a></th>
+          {% endwith %}
+          {% with h=set_progress.sort.headers.best %}
+          <th scope="col" class="num"{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a href="{{ h.url }}">{% translate "Best set" %}{% if h.current %}<span aria-hidden="true"> ↓</span>{% endif %}</a></th>
+          {% endwith %}
+          {% with h=set_progress.sort.headers.change %}
+          <th scope="col"{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a href="{{ h.url }}">{% translate "First → best" %}{% if h.current %}<span aria-hidden="true"> ↓</span>{% endif %}</a></th>
+          {% endwith %}
+          {% with h=set_progress.sort.headers.last_change %}
+          <th scope="col"{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a href="{{ h.url }}">{% translate "Last move" %}{% if h.current %}<span aria-hidden="true"> ↓</span>{% endif %}</a></th>
+          {% endwith %}
+          {% with h=set_progress.sort.headers.1rm %}
+          <th scope="col" class="num"{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a href="{{ h.url }}">{% translate "Best 1RM" %}{% if h.current %}<span aria-hidden="true"> ↓</span>{% endif %}</a></th>
+          {% endwith %}
         </tr>
       </thead>
       <tbody>
@@ -25,8 +42,9 @@
           <th scope="row"><a href="{{ row.url }}">{{ row.exercise }}</a> <span class="muted small">{{ row.muscle_group }}</span></th>
           <td class="num">{{ row.sessions }}</td>
           <td class="num">{{ row.sets }}</td>
+          <td class="num">{% if row.tonnage %}{{ row.tonnage }}{% else %}<span class="muted">—</span>{% endif %}</td>
           <td class="num">{{ row.best }} <span class="muted small">{{ row.best_date }}</span></td>
-          <td>{% if row.change %}<span class="delta delta-{{ row.change.class }}"><span aria-hidden="true">{{ row.change.text }}</span><span class="visually-hidden">{{ row.change.aria }}</span></span>{% else %}<span class="muted" title="{% translate 'Needs a second session to compare.' %}">—</span>{% endif %}</td>
+          <td>{% if row.change %}<span class="delta delta-{{ row.change.class }}"><span aria-hidden="true">{{ row.change.text }}</span><span class="visually-hidden">{{ row.change.aria }}</span></span>{% else %}—{% endif %}</td>
           <td>{% if row.last_change %}<span aria-hidden="true">{% if row.last_change.direction == "up" %}↑{% else %}↓{% endif %}</span><span class="visually-hidden">{% if row.last_change.direction == "up" %}{% translate "up" %}{% else %}{% translate "down" %}{% endif %}</span> {{ row.last_change.date }} <span class="muted small">{{ row.last_change.ago }}</span>{% else %}—{% endif %}</td>
           <td class="num">{{ row.best_1rm }}{% if row.best_1rm_date %} <span class="muted small">{{ row.best_1rm_date }}</span>{% endif %}</td>
         </tr>

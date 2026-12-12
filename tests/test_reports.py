@@ -64,6 +64,12 @@ def test_the_year_card_metric_falls_back_to_volume():
     assert parse_report_params({"metric": "time"})["metric"] == "volume"
 
 
+def test_the_set_progress_sort_falls_back_to_sets():
+    assert parse_report_params({"sort": "1rm"})["sort"] == "1rm"
+    assert parse_report_params({"sort": "tonnage"})["sort"] == "tonnage"
+    assert parse_report_params({"sort": "nope"})["sort"] == "sets"
+
+
 def test_week_ranges_have_equal_previous_windows():
     for key, days in (("7d", 7), ("30d", 30), ("90d", 90)):
         resolved = resolve_range(key, TODAY, None)
@@ -182,6 +188,7 @@ def test_parse_report_params_reads_iso_dates():
         "program": "",
         "kind": "strength",
         "metric": "volume",
+        "sort": "sets",
         "section": "",
         "from": None,
         "to": None,

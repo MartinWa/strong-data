@@ -271,12 +271,14 @@ calendar-year chunks.
 #### Progress
 
 - **Set progress** — one row per exercise with sets in the period: sessions and
-  sets, the heaviest set of the period with its date, the change from the first
-  session to the last, when the set last changed and in which direction, and the
-  best estimated 1RM with its date. A "set" here is the set's total weight,
-  `weight_kg * reps`, so a set of 80 kg × 5 counts as 400 kg and progress shows as
-  that number rising. Bodyweight exercises count reps instead. Rows are ordered by
-  number of sets. Each name opens the exercise report.
+  sets, the total tonnage in the period, the heaviest set of the period with its
+  date, the change from the first session to that best set, when the set last
+  changed and in which direction, and the best estimated 1RM with its date. A
+  "set" here is the set's total weight, `weight_kg * reps`, so a set of 80 kg × 5
+  counts as 400 kg and progress shows as that number rising. Bodyweight exercises
+  count reps instead and have no tonnage. Click a column heading to sort by it:
+  numbers go high to low, the exercise name goes A to Z, and the arrow marks the
+  column in use. Each name opens the exercise report.
 - **Training load** — total tonnage on each training day, with a moving average
   over four training days. *Show the numbers* lists the daily tonnage in a table.
 

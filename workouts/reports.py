@@ -46,6 +46,17 @@ RANGE_COMPARISON_LABELS = {
     "1y": gettext_lazy("1 year"),
 }
 RANGE_DAYS = {"7d": 7, "30d": 30, "90d": 90, "1y": 365}
+PROGRESS_SORT_KEYS = (
+    "exercise",
+    "sessions",
+    "sets",
+    "tonnage",
+    "best",
+    "change",
+    "last_change",
+    "1rm",
+)
+DEFAULT_PROGRESS_SORT = "sets"
 REPORT_SECTIONS = (
     ("overview", gettext_lazy("Overview"), "reports"),
     ("time", gettext_lazy("Time"), "report_time"),
@@ -136,11 +147,15 @@ def parse_report_params(params):
     metric = _get(params, "metric")
     if metric not in YEARLY_METRICS:
         metric = DEFAULT_YEARLY_METRIC
+    sort = _get(params, "sort")
+    if sort not in PROGRESS_SORT_KEYS:
+        sort = DEFAULT_PROGRESS_SORT
     return {
         "range": range_key,
         "program": _get(params, "program"),
         "kind": kind,
         "metric": metric,
+        "sort": sort,
         "section": _section_param(params),
         "from": _date_param(params, "from"),
         "to": _date_param(params, "to"),
@@ -161,6 +176,8 @@ def filtered_url(path, params, extra=None):
         query["kind"] = params["kind"]
     if params.get("metric") not in (None, "", DEFAULT_YEARLY_METRIC):
         query["metric"] = params["metric"]
+    if params.get("sort") not in (None, "", DEFAULT_PROGRESS_SORT):
+        query["sort"] = params["sort"]
     if params["range"] == "custom":
         if params.get("from") is not None:
             query["from"] = params["from"].isoformat()
@@ -1027,12 +1044,71 @@ def _days_ago(value, today):
     return ngettext("%(days)s day ago", "%(days)s days ago", days) % {"days": days}
 
 
+PROGRESS_SORT_FIELDS = {
+    "sessions": "sessions",
+    "sets": "sets",
+    "tonnage": "tonnage_kg",
+    "best": "best_value",
+    "1rm": "best_est_1rm_kg",
+}
+
+
+def _sort_progress_rows(rows, sort_key):
+    def name(row):
+        return row["exercise"].casefold()
+
+    if sort_key == "exercise":
+        return sorted(rows, key=name)
+    if sort_key == "last_change":
+        return sorted(
+            rows,
+            key=lambda row: (
+                row["last_change_date"] is None,
+                -date.fromisoformat(row["last_change_date"]).toordinal()
+                if row["last_change_date"]
+                else 0,
+                name(row),
+            ),
+        )
+    if sort_key == "change":
+
+        def by_change(row):
+            change = _progress_change(row)
+            return (change is None, -(change or 0), name(row))
+
+        return sorted(rows, key=by_change)
+    field = PROGRESS_SORT_FIELDS[sort_key]
+    return sorted(rows, key=lambda row: (row[field] is None, -(row[field] or 0), name(row)))
+
+
+def _progress_change(row):
+    if not row["first_value"]:
+        return None
+    if row["weighted"]:
+        return (row["best_value"] - row["first_value"]) / row["first_value"]
+    return row["best_value"] - row["first_value"]
+
+
+def _progress_sort_headers(params, section, current):
+    path = reverse(_section_name(section))
+    headers = {}
+    for key in PROGRESS_SORT_KEYS:
+        active = key == current
+        headers[key] = {
+            "url": filtered_url(path, {**params, "sort": key}),
+            "current": active,
+            "aria": ("ascending" if key == "exercise" else "descending") if active else "",
+        }
+    return headers
+
+
 def _exercise_progress_card(user, start, end, program, today, params, section="progress"):
-    rows = exercise_progress_data(user, start, end, program)["items"]
+    sort_key = params.get("sort") or DEFAULT_PROGRESS_SORT
+    rows = _sort_progress_rows(exercise_progress_data(user, start, end, program)["items"], sort_key)
     table = []
     gain = None
     for row in rows:
-        suffix = " kg" if row["weighted"] else ""
+        suffix = " kg" if row["weighted"] else " reps"
         best = (
             format_kg(row["best_value"])
             if row["weighted"]
@@ -1051,8 +1127,9 @@ def _exercise_progress_card(user, start, end, program, today, params, section="p
             "sets": format_int(row["sets"]),
             "best": best,
             "best_date": short_date(date.fromisoformat(row["best_date"])),
+            "tonnage": format_tonnes(row["tonnage_kg"]) if row["tonnage_kg"] else None,
             "change": delta(
-                row["last_value"],
+                row["best_value"],
                 row["first_value"],
                 absolute=not row["weighted"],
                 suffix=suffix,
@@ -1078,14 +1155,15 @@ def _exercise_progress_card(user, start, end, program, today, params, section="p
             "url": _exercise_url(row["exercise"], params, section),
         }
         table.append(item)
-        if row["first_value"] and row["last_value"] > row["first_value"]:
-            change = (row["last_value"] - row["first_value"]) / row["first_value"]
+        if row["first_value"] and row["best_value"] > row["first_value"]:
+            change = (row["best_value"] - row["first_value"]) / row["first_value"]
             if gain is None or change > gain[0]:
                 gain = (change, item)
     return {
         "rows": table,
         "has_rows": bool(table),
         "count": len(table),
+        "sort": {"headers": _progress_sort_headers(params, section, sort_key)},
         "gain": (
             {"exercise": gain[1]["exercise"], "text": gain[1]["change"]["text"]}
             if gain and gain[1]["change"]
@@ -1395,6 +1473,7 @@ def build_report(user, params, today, section="overview"):
         "range_key": parsed["range"],
         "kind": parsed["kind"],
         "metric": parsed["metric"],
+        "sort": parsed["sort"],
         "record_options": _record_options(parsed, section),
         "report_nav": _report_nav(parsed, section),
         "section": section,

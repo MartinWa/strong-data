@@ -587,6 +587,9 @@ def exercise_progress_data(user, start, end, program):
                 }
             )
 
+        tonnage = sum(
+            (row["volume_kg"] or Decimal(0) for session in groups for row in session), Decimal(0)
+        )
         weighted = any(point["volume"] > 0 for point in points)
         value_key = "volume" if weighted else "reps"
         best = max(points, key=lambda point: point[value_key])
@@ -611,6 +614,7 @@ def exercise_progress_data(user, start, end, program):
                 "first_value": float(points[0][value_key]),
                 "last_value": float(points[-1][value_key]),
                 "best_value": float(best[value_key]),
+                "tonnage_kg": round2(tonnage),
                 "best_date": best["date"].isoformat(),
                 "best_est_1rm_kg": round2(best_estimate["est_1rm"]) if best_estimate else None,
                 "best_est_1rm_date": (best_estimate["date"].isoformat() if best_estimate else None),

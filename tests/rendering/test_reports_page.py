@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from workouts.reports import build_report, short_date, week_slots
+from workouts.reports import build_report, format_tonnes, short_date, week_slots
 from workouts.services import import_workouts_csv
 
 HEADER = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE\n"
@@ -838,8 +838,149 @@ def test_set_progress_card_lists_exercises_in_the_range(signed_in):
     assert changes
     for change in changes:
         assert f'<span class="visually-hidden">{change["direction"]}</span>' in content
-    assert "First → last" in content
+    assert "First → best" in content
     assert "Last move" in content
+
+
+def test_set_progress_change_uses_the_best_set_not_the_last_session(signed_in):
+    card = signed_in.get(reverse("report_progress")).context["set_progress"]
+    bench = next(row for row in card["rows"] if row["exercise"] == "Bench Press (Barbell)")
+    assert bench["change"]["class"] == "up"
+    assert "13%" in bench["change"]["text"]
+
+
+def test_set_progress_change_is_not_flat_when_the_value_moved_between_the_ends(client, db):
+    user = get_user_model().objects.create_user(username="v-shape", password="x")
+    import_workouts_csv(
+        user,
+        HEADER
+        + row(date(2026, 1, 5), "Push", "30m", "Bench Press (Barbell)", 1, 80, 5)
+        + row(date(2026, 1, 12), "Push", "30m", "Bench Press (Barbell)", 1, 100, 5)
+        + row(date(2026, 1, 19), "Push", "30m", "Bench Press (Barbell)", 1, 80, 5),
+    )
+    client.force_login(user)
+
+    card = client.get(reverse("report_progress") + "?range=all").context["set_progress"]
+
+    assert card["rows"][0]["change"]["class"] == "up"
+
+
+def test_set_progress_sorts_change_by_the_percentage_it_shows(client, db):
+    user = get_user_model().objects.create_user(username="change-order", password="x")
+    import_workouts_csv(
+        user,
+        HEADER
+        + row(date(2026, 1, 5), "Push", "30m", "Big Absolute", 1, 100, 5)
+        + row(date(2026, 1, 5), "Push", "30m", "Big Percent", 2, 5, 5)
+        + row(date(2026, 1, 12), "Push", "30m", "Big Absolute", 1, 104, 5)
+        + row(date(2026, 1, 12), "Push", "30m", "Big Percent", 2, 8, 5),
+    )
+    client.force_login(user)
+
+    content = client.get(reverse("report_progress") + "?range=all&sort=change").content.decode()
+
+    assert content.index("Big Percent") < content.index("Big Absolute")
+
+
+def test_set_progress_puts_a_zero_baseline_last_when_sorted_by_change(client, db):
+    user = get_user_model().objects.create_user(username="zero-baseline", password="x")
+    import_workouts_csv(
+        user,
+        HEADER
+        + row(date(2026, 1, 5), "Push", "30m", "Weighted Later", 1, None, 10)
+        + row(date(2026, 1, 5), "Push", "30m", "Plain Progress", 2, 60, 5)
+        + row(date(2026, 1, 12), "Push", "30m", "Weighted Later", 1, 80, 5)
+        + row(date(2026, 1, 12), "Push", "30m", "Plain Progress", 2, 70, 5),
+    )
+    client.force_login(user)
+
+    content = client.get(reverse("report_progress") + "?range=all&sort=change").content.decode()
+
+    assert content.index("Plain Progress") < content.index("Weighted Later")
+
+
+def test_set_progress_sorts_sessions_differently_from_sets(client, db):
+    user = get_user_model().objects.create_user(username="sessions-order", password="x")
+    import_workouts_csv(
+        user,
+        HEADER
+        + row(date(2026, 1, 5), "Push", "30m", "Many Sessions", 1, 60, 5)
+        + row(date(2026, 1, 12), "Push", "30m", "Many Sessions", 1, 60, 5)
+        + row(date(2026, 1, 19), "Push", "30m", "Many Sessions", 1, 60, 5)
+        + row(date(2026, 1, 5), "Push", "30m", "Many Sets", 2, 60, 5)
+        + row(date(2026, 1, 5), "Push", "30m", "Many Sets", 3, 60, 5)
+        + row(date(2026, 1, 5), "Push", "30m", "Many Sets", 4, 60, 5)
+        + row(date(2026, 1, 5), "Push", "30m", "Many Sets", 5, 60, 5),
+    )
+    client.force_login(user)
+
+    def names(query):
+        card = client.get(reverse("report_progress") + query).context["set_progress"]
+        return [row["exercise"] for row in card["rows"]]
+
+    assert names("?range=all")[0] == "Many Sets"
+    assert names("?range=all&sort=sessions")[0] == "Many Sessions"
+
+
+def test_set_progress_sorts_by_the_querystring_column(signed_in):
+    def names(query):
+        card = signed_in.get(reverse("report_progress") + query).context["set_progress"]
+        return [row["exercise"] for row in card["rows"]]
+
+    assert names("") == [
+        "Bench Press (Barbell)",
+        "Pull Up",
+        "Seated Row (Cable)",
+        "Squat (Barbell)",
+    ]
+    assert names("?sort=best")[0] == "Seated Row (Cable)"
+    assert names("?sort=1rm")[0] == "Squat (Barbell)"
+    assert names("?sort=exercise") == sorted(names(""))
+    assert names("?sort=tonnage") == [
+        "Bench Press (Barbell)",
+        "Seated Row (Cable)",
+        "Squat (Barbell)",
+        "Pull Up",
+    ]
+    assert names("?sort=sessions") == [
+        "Bench Press (Barbell)",
+        "Pull Up",
+        "Seated Row (Cable)",
+        "Squat (Barbell)",
+    ]
+    assert names("?sort=change") == [
+        "Seated Row (Cable)",
+        "Bench Press (Barbell)",
+        "Pull Up",
+        "Squat (Barbell)",
+    ]
+    assert names("?sort=last_change") == [
+        "Bench Press (Barbell)",
+        "Pull Up",
+        "Seated Row (Cable)",
+        "Squat (Barbell)",
+    ]
+    assert names("?sort=nonsense") == names("")
+
+
+def test_set_progress_marks_and_carries_the_sort_column(signed_in):
+    content = signed_in.get(reverse("report_progress") + "?range=90d&sort=best").content.decode()
+
+    assert 'aria-sort="descending"' in content
+    assert content.count("aria-sort=") == 1
+    assert "sort=best" in content
+    assert "sort=1rm" in content
+    assert 'name="sort" value="best"' in content
+
+
+def test_set_progress_shows_the_tonnage_in_the_range(signed_in):
+    response = signed_in.get(reverse("report_progress"))
+    content = response.content.decode()
+    rows = {row["exercise"]: row for row in response.context["set_progress"]["rows"]}
+
+    assert "Tonnage in range" in content
+    assert rows["Bench Press (Barbell)"]["tonnage"] == format_tonnes(1200)
+    assert rows["Pull Up"]["tonnage"] is None
 
 
 def test_set_progress_card_is_empty_without_sets(client, db):
