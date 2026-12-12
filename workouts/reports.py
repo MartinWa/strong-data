@@ -1074,7 +1074,7 @@ def _sort_progress_rows(rows, sort_key):
 
         def by_change(row):
             change = _progress_change(row)
-            return (change is None, -(change or 0), name(row))
+            return (change is None, not row["weighted"], -(change or 0), name(row))
 
         return sorted(rows, key=by_change)
     field = PROGRESS_SORT_FIELDS[sort_key]

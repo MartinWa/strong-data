@@ -899,6 +899,23 @@ def test_set_progress_puts_a_zero_baseline_last_when_sorted_by_change(client, db
     assert content.index("Plain Progress") < content.index("Weighted Later")
 
 
+def test_set_progress_ranks_rep_gains_after_weighted_gains(client, db):
+    user = get_user_model().objects.create_user(username="mixed-units", password="x")
+    import_workouts_csv(
+        user,
+        HEADER
+        + row(date(2026, 1, 5), "Push", "30m", "Rep Gain", 1, None, 10)
+        + row(date(2026, 1, 5), "Push", "30m", "Percent Gain", 2, 100, 5)
+        + row(date(2026, 1, 12), "Push", "30m", "Rep Gain", 1, None, 11)
+        + row(date(2026, 1, 12), "Push", "30m", "Percent Gain", 2, 160, 5),
+    )
+    client.force_login(user)
+
+    content = client.get(reverse("report_progress") + "?range=all&sort=change").content.decode()
+
+    assert content.index("Percent Gain") < content.index("Rep Gain")
+
+
 def test_set_progress_sorts_sessions_differently_from_sets(client, db):
     user = get_user_model().objects.create_user(username="sessions-order", password="x")
     import_workouts_csv(
@@ -951,8 +968,8 @@ def test_set_progress_sorts_by_the_querystring_column(signed_in):
     assert names("?sort=change") == [
         "Seated Row (Cable)",
         "Bench Press (Barbell)",
-        "Pull Up",
         "Squat (Barbell)",
+        "Pull Up",
     ]
     assert names("?sort=last_change") == [
         "Bench Press (Barbell)",

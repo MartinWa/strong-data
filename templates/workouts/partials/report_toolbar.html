@@ -35,7 +35,7 @@
   <form method="get" action="{{ toolbar_action }}">
     <input type="hidden" name="range" value="custom">
     {% if metric == "sessions" %}<input type="hidden" name="metric" value="sessions">{% endif %}
-  {% if sort != "sets" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+    {% if sort != "sets" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
     {% if selected_program %}<input type="hidden" name="program" value="{{ selected_program }}">{% endif %}
     {% if kind != "strength" %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
     {% if toolbar_section %}<input type="hidden" name="section" value="{{ toolbar_section }}">{% endif %}

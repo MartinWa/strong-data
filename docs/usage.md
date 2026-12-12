@@ -278,7 +278,9 @@ calendar-year chunks.
   counts as 400 kg and progress shows as that number rising. Bodyweight exercises
   count reps instead and have no tonnage. Click a column heading to sort by it:
   numbers go high to low, the exercise name goes A to Z, and the arrow marks the
-  column in use. Each name opens the exercise report.
+  column in use. The change column ranks weighted exercises above bodyweight ones,
+  since a percentage and a rep gain are not the same scale. Each name opens the
+  exercise report.
 - **Training load** — total tonnage on each training day, with a moving average
   over four training days. *Show the numbers* lists the daily tonnage in a table.
 
