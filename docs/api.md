@@ -285,6 +285,7 @@ resolves the full name.
 | `weighted` | True when a set has positive tonnage. `first_value`, `last_value` and `best_value` are kilograms of set volume when true and reps when false |
 | `first_value`, `last_value` | Best set in the first and last sessions in the range |
 | `best_value`, `best_date` | The best set across the range and when it happened |
+| `tonnage_kg` | Total tonnage of the exercise in the range, so every set counted together. `0.0` for bodyweight exercises |
 | `best_est_1rm_kg`, `best_est_1rm_date` | Best stored estimated 1RM in the range. Both are `null` when no estimate is available |
 | `last_change_date`, `last_change_direction` | The date and direction (`up` or `down`) of the latest change in best set from one session to the next. Both are `null` when the value stayed the same |
 

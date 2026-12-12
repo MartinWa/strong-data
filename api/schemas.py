@@ -107,6 +107,7 @@ class ExerciseProgressItem(Schema):
     first_value: float
     last_value: float
     best_value: float
+    tonnage_kg: float
     best_date: str
     best_est_1rm_kg: float | None
     best_est_1rm_date: str | None

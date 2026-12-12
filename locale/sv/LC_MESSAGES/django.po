@@ -533,8 +533,8 @@ msgstr "Filtrera pass"
 msgid "First recorded"
 msgstr "Första noteringen"
 
-msgid "First → last"
-msgstr "Först → sist"
+msgid "First → best"
+msgstr "Först → bäst"
 
 msgid "Fri"
 msgstr "fre"
@@ -735,9 +735,6 @@ msgstr "namnet är för långt; raden hoppas över"
 
 msgid "Needed per week"
 msgstr "Behövs per vecka"
-
-msgid "Needs a second session to compare."
-msgstr "Behöver ett andra pass att jämföra med."
 
 msgid "negative distance; stored as null"
 msgstr "negativ distans; sparas som tomt"
@@ -1272,6 +1269,9 @@ msgstr "i dag"
 
 msgid "Tokens"
 msgstr "Token"
+
+msgid "Tonnage in range"
+msgstr "Tonnage i perioden"
 
 msgid "Tonnage per training day"
 msgstr "Tonnage per träningsdag"

@@ -445,6 +445,7 @@ def test_exercise_progress_summary(auth):
         "first_value": 400.0,
         "last_value": 425.0,
         "best_value": 425.0,
+        "tonnage_kg": 1072.5,
         "best_date": "2026-02-02",
         "best_est_1rm_kg": 99.17,
         "best_est_1rm_date": "2026-02-02",

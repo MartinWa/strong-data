@@ -770,6 +770,10 @@ main.container {
   white-space: nowrap;
 }
 
+.table th a {
+  color: inherit;
+}
+
 .table tbody tr:last-child td {
   border-bottom: 0;
 }
