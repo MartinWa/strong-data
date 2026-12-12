@@ -53,11 +53,15 @@ def test_unknown_range_and_kind_fall_back_to_defaults():
     assert params["kind"] == "strength"
 
 
-def test_removed_year_and_metric_parameters_are_ignored():
-    params = parse_report_params({"range": "30d", "year": "2025", "metric": "time"})
+def test_the_removed_year_parameter_is_still_ignored():
+    params = parse_report_params({"range": "30d", "year": "2025"})
     assert "year" not in params
-    assert "metric" not in params
     assert params["range"] == "30d"
+
+
+def test_the_year_card_metric_falls_back_to_volume():
+    assert parse_report_params({"metric": "sessions"})["metric"] == "sessions"
+    assert parse_report_params({"metric": "time"})["metric"] == "volume"
 
 
 def test_week_ranges_have_equal_previous_windows():
@@ -177,6 +181,7 @@ def test_parse_report_params_reads_iso_dates():
         "range": "90d",
         "program": "",
         "kind": "strength",
+        "metric": "volume",
         "section": "",
         "from": None,
         "to": None,

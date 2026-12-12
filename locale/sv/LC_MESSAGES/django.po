@@ -385,6 +385,18 @@ msgid_plural "CSV lines %(lines)s, and %(more)s more"
 msgstr[0] "CSV-rad %(lines)s och %(more)s till"
 msgstr[1] "CSV-rader %(lines)s och %(more)s till"
 
+msgid "Cumulative sessions"
+msgstr "Kumulativa pass"
+
+msgid "Cumulative sessions at each month end"
+msgstr "Kumulativa pass vid varje månadsslut"
+
+msgid "Cumulative sessions by month"
+msgstr "Kumulativa pass per månad"
+
+msgid "Cumulative sessions for %(years)s"
+msgstr "Kumulativa pass för %(years)s"
+
 msgid "Cumulative volume"
 msgstr "Kumulativ volym"
 
@@ -1276,6 +1288,9 @@ msgstr "Tonnage per träningsvecka från %(period)s"
 msgid "Top weight"
 msgstr "Tyngsta vikt"
 
+msgid "Total weight"
+msgstr "Total vikt"
+
 msgid "Training days"
 msgstr "Träningsdagar"
 
@@ -1380,6 +1395,9 @@ msgstr "År"
 
 msgid "Year to date"
 msgstr "Hittills i år"
+
+msgid "Yearly metric"
+msgstr "Mått per år"
 
 msgid "Yearly totals"
 msgstr "Årstotaler"

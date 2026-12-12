@@ -251,7 +251,10 @@ calendar-year chunks.
   includes a month-by-month table and yearly totals. The footer shows the current
   year to date and the same point last year. Once four weeks of the year have
   elapsed, it also shows the projected year-end volume and the volume needed per
-  week to match last year.
+  week to match last year. The toggle in the card head switches the chart, the
+  month table and the footer from total weight to the number of workouts; the
+  yearly totals table always lists both. The URL records the choice as
+  `metric=sessions`.
 
 #### Time
 

@@ -874,6 +874,27 @@ def test_the_overview_shows_the_this_year_vs_previous_card(signed_in):
     assert volume["totals_rows"][0]["volume"].endswith(" t")
 
 
+def test_the_year_card_switches_between_weight_and_workouts(signed_in):
+    volume = signed_in.get(reverse("reports")).context["yearly"]
+    assert volume["metric"] == "volume"
+    assert [option["key"] for option in volume["metric_options"]] == ["volume", "sessions"]
+    assert volume["footer"]["ytd"].endswith(" t")
+
+    response = signed_in.get(reverse("reports") + "?metric=sessions")
+    content = response.content.decode()
+    sessions = response.context["yearly"]
+    assert sessions["metric"] == "sessions"
+    assert sessions["chart"]["aria_label"].startswith("Cumulative sessions")
+    assert not sessions["footer"]["ytd"].endswith(" t")
+    assert "Cumulative sessions by month" in content
+    assert "Cumulative volume by month" not in content
+    assert "?metric=volume" in content
+    assert "?metric=sessions" in content
+
+    fallback = signed_in.get(reverse("reports") + "?metric=bogus").context["yearly"]
+    assert fallback["metric"] == "volume"
+
+
 def test_the_sections_build_only_their_own_cards(signed_in):
     overview = signed_in.get(reverse("reports")).context
     assert "overview_highlights" in overview
