@@ -109,15 +109,14 @@ beyond the login you already have.
    **POST**, request body **Form**, one field of type **File** named `csv_file` whose
    value is *Shortcut Input*.
 4. Add a header `Authorization` with the value `Bearer <secret>`.
-5. *Shortcuts does not treat an HTTP error as a failure*, so add one step that
-   does: after *Get Contents of URL*, add **Get Dictionary Value** for `error` in
+5. *Shortcuts does not treat an HTTP error as a failure*, so add the steps that do:
+   after *Get Contents of URL*, add **Get Dictionary Value** for `error` in
    *Contents of URL*, then **If** it *has any value* → **Show Alert** whose text is
    **Get Dictionary Value** for `message` in *Dictionary* (the `error` dictionary
-   the previous step produced). Without it a wrong or expired token, or a rejected
-   file, finishes silently with a checkmark.
-6. Add **Show Result** on *Contents of URL*, so the added and skipped counts are
-   visible when the shortcut runs.
-7. Export from Strong, share the CSV, pick the shortcut. It reports the counts, or
+   the previous step produced), and in the **Otherwise** branch add **Show Result**
+   on *Contents of URL* so the added and skipped counts appear. Without the *If*, a
+   wrong or expired token, or a rejected file, finishes silently with a checkmark.
+6. Export from Strong, share the CSV, pick the shortcut. It shows the counts, or
    alerts with the server's message for a rejected file.
 
 The shortcut skips the preview, which is why it needs its own token: revoking that
