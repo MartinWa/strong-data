@@ -8,6 +8,17 @@ CONVERTED_STATUSES = (400, 404, 405)
 HEALTHZ_PATH = f"{API_PREFIX}healthz"
 DOCS_PATH = f"{API_PREFIX}docs"
 OPENAPI_PATH = f"{API_PREFIX}openapi.json"
+IMPORT_PATH = f"{API_PREFIX}imports"
+JSON_MEDIA_TYPE = "application/json"
+MULTIPART_MEDIA_TYPE = "multipart/form-data"
+
+
+def _expected_media_type(path):
+    return MULTIPART_MEDIA_TYPE if path == IMPORT_PATH else JSON_MEDIA_TYPE
+
+
+def _is_import_post(request, path):
+    return path == IMPORT_PATH and request.method == "POST"
 
 
 def _django_error_response(response):
@@ -54,11 +65,12 @@ class ApiResponseMiddleware:
         size = int(length) if length.isdigit() else 0
         if size > MAX_BODY_BYTES:
             return error_response(413, "payload_too_large", "Request body exceeds 10 MB")
-        if request.method not in {"GET", "HEAD"}:
+        if request.method not in {"GET", "HEAD"} and not _is_import_post(request, path):
             return error_response(405, "method_not_allowed", "This API is read-only")
-        if size > 0 and not (request.content_type or "").startswith("application/json"):
+        media_type = _expected_media_type(path)
+        if size > 0 and not (request.content_type or "").startswith(media_type):
             return error_response(
-                415, "unsupported_media_type", "Request bodies must be application/json"
+                415, "unsupported_media_type", f"Request bodies must be {media_type}"
             )
         response = self.get_response(request)
         converted = _django_error_response(response)

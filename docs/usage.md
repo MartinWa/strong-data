@@ -89,6 +89,34 @@ What a re-import does with changes you made in Strong:
 Muscle-group corrections are stored per exercise name and survive imports,
 including corrections for exercises the new export does not contain.
 
+### Importing from an iPhone
+
+Strong's export ends in the iOS share sheet, so the phone can import without a
+computer in between. Two ways, both on the phone:
+
+**Through Safari.** Share the export, choose *Save to Files*, then open `/imports/`
+in Safari, choose the saved file and confirm the preview as usual. No token needed
+beyond the login you already have.
+
+**With a Shortcut, one tap from the share sheet.** A Shortcut can post the file to
+`POST /api/v1/imports` and appears in the same share sheet next to *Save to Files*:
+
+1. On `/tokens/`, create a token named `iPhone import` and copy the secret.
+2. In the Shortcuts app, create a shortcut, open its settings with the (i) button,
+   turn on *Show in Share Sheet* and let it accept **Files** — add **Text** as well
+   if the export reaches the sheet as text.
+3. Add *Get Contents of URL* with the URL `https://your-host/api/v1/imports`, method
+   **POST**, request body **Form**, one field of type **File** named `csv_file` whose
+   value is *Shortcut Input*.
+4. Add a header `Authorization` with the value `Bearer <secret>`.
+5. Export from Strong, share the CSV, pick the shortcut. It is silent and returns
+   the counts; a rejected file reports the same message the preview would.
+
+The shortcut skips the preview, which is why it needs its own token: revoking that
+token on `/tokens/` stops the shortcut and leaves everything else working. The
+secret lives in the shortcut on the phone, so treat the phone as you treat the
+token. See [API](api.md#import) for the response and the error codes.
+
 ## Warnings
 
 Some files are rejected at upload; individual bad rows are reported on the preview
@@ -314,11 +342,12 @@ correcting by hand.
 
 ## API tokens
 
-The API is read-only and authenticated with a bearer token, created on `/tokens/`, which
+The API is authenticated with a bearer token, created on `/tokens/`, which
 is in the account menu:
 give it a name, copy the secret when it is shown (it is displayed once) and
 optionally set an expiry. Revoke a token at any time; revocation takes effect on
-the next request.
+the next request. One token reads your data over the API and also imports a CSV
+export, which is what an iPhone Shortcut uses; see *Importing from an iPhone*.
 
 ![The tokens page: named tokens with prefix, creation date, expiry and status](images/tokens.png)
 

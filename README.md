@@ -13,7 +13,7 @@
 </p>
 
 Self-hosted import of your Strong workout CSV into a private SQLite database, with
-a server-rendered web UI and a read-only JSON API.
+a server-rendered web UI and a token-authenticated JSON API.
 
 Strong has no API and no way to get your training history out except its own CSV
 export. This app imports that export, keeps it in one SQLite file you own, and

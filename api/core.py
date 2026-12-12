@@ -50,7 +50,7 @@ def _from_status(status, message=None, details=None):
 api = DocumentedNinjaAPI(
     title="strong-data API",
     version="1.0.0",
-    description="Read-only, owner-scoped workout data API.",
+    description="Owner-scoped workout data API: reads, plus Strong CSV import.",
     openapi_url="/openapi.json",
     docs_url="/docs",
     urls_namespace="api-v1",

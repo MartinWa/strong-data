@@ -1,7 +1,19 @@
 from .core import api
-from .routers import breakdown, exercise, meta, raw, records, reference, series, summary, yearly
+from .routers import (
+    breakdown,
+    exercise,
+    imports,
+    meta,
+    raw,
+    records,
+    reference,
+    series,
+    summary,
+    yearly,
+)
 
 api.add_router("", meta.router, tags=["meta"])
+api.add_router("", imports.router, tags=["import"])
 api.add_router("", reference.router, tags=["reference"])
 api.add_router("", summary.router, tags=["summary"])
 api.add_router("", series.router, tags=["series"])

@@ -1,6 +1,7 @@
 # API
 
-The API is read-only, versioned and owner-scoped, served at `/api/v1/`. The
+The API is versioned and owner-scoped, served at `/api/v1/`. It reads your data,
+with one exception: `POST /imports` writes a Strong CSV export. The
 generated OpenAPI schema at `GET /api/v1/openapi.json` describes every path,
 parameter and response shape, and a Swagger UI renders it at `GET /api/v1/docs`;
 both are also reachable from a logged-in browser. Use the schema as the reference
@@ -95,6 +96,50 @@ UTC instants from the same file.
   data within that endpoint's other filters, or empty when there is no data.
 - Aggregated endpoints return summaries; raw sets are opt-in via the raw
   endpoints.
+
+## Import
+
+`POST /imports` is the one write in the API and the only endpoint that accepts a
+request body. It takes a Strong CSV export as `multipart/form-data`, in the field
+`csv_file`, and stores it for the token's owner with the same rules as the web UI:
+nothing is deleted or overwritten, sets that are already stored are skipped, and a
+longer session duration in the file raises the stored one. There is no preview step
+— a token-authenticated caller imports directly — and re-posting the same export
+changes nothing, so a Shortcut can be run as often as you like.
+
+```sh
+curl -fsS -X POST -H "Authorization: Bearer <secret>" \
+  -F "csv_file=@strong_export.csv" \
+  https://workouts.example.com/api/v1/imports
+```
+
+```json
+{
+  "contract_version": "1.0",
+  "generated_at": "2026-05-01T09:12:44Z",
+  "added_sessions": 1,
+  "skipped_sessions": 0,
+  "added_sets": 3,
+  "skipped_sets": 0,
+  "conflicted": 0,
+  "exercises": 2
+}
+```
+
+The response counts what happened, using the same numbers as the import message in
+the web UI: `added_sessions` and `added_sets` are new rows, `skipped_sessions` and
+`skipped_sets` cover sessions and sets that were already stored or repeated inside
+the file, `conflicted` counts sets the file changes but the stored values win, and
+`exercises` counts exercise names seen for the first time. The bearer token is the
+whole authentication: no session cookie and no CSRF token is involved, so any HTTP
+client can post.
+
+The declared request body is capped at 10 MB, and the whole body counts — the
+multipart envelope is not free, so a file that just fits the web UI's 10 MB limit
+may be rejected here. A body that is not `multipart/form-data` is `415
+unsupported_media_type`; a file that is not UTF-8 text or not a Strong export is
+`422 validation_error` with the same message the preview would show and a `null`
+`details`.
 
 ## Collections
 
