@@ -159,6 +159,8 @@ def filtered_url(path, params, extra=None):
         query["program"] = params["program"]
     if params.get("kind") not in (None, "", DEFAULT_RECORD_KIND):
         query["kind"] = params["kind"]
+    if params.get("metric") not in (None, "", DEFAULT_YEARLY_METRIC):
+        query["metric"] = params["metric"]
     if params["range"] == "custom":
         if params.get("from") is not None:
             query["from"] = params["from"].isoformat()
@@ -1244,7 +1246,7 @@ def _volume_card(user, today, program, metric=DEFAULT_YEARLY_METRIC):
         "ytd": format_total(pace["ytd"][pace_key]),
         "last_year": format_total(pace["last_year_to_date"][pace_key]),
         "can_project": can_project,
-        "projected": format_total(pace["projected"][pace_key]) if can_project else None,
+        "projected": (format_total(round(pace["projected"][pace_key])) if can_project else None),
         "needed_per_week": (
             format_pace(pace["needed_per_week"][pace_key]) + str(PER_WEEK) if can_project else None
         ),
@@ -1392,6 +1394,7 @@ def build_report(user, params, today, section="overview"):
         "selected_program": parsed["program"],
         "range_key": parsed["range"],
         "kind": parsed["kind"],
+        "metric": parsed["metric"],
         "record_options": _record_options(parsed, section),
         "report_nav": _report_nav(parsed, section),
         "section": section,
@@ -1567,6 +1570,7 @@ def build_exercise_report(user, name, params, today):
         "range": resolved,
         "period_label": resolved["label"],
         "kind": parsed["kind"],
+        "metric": parsed["metric"],
         "toolbar_action": reverse("report_exercise", kwargs={"name": name}),
         "toolbar_section": parsed["section"],
         **_range_toolbar_context(params, parsed, resolved, today),

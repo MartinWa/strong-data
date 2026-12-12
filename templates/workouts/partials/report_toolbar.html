@@ -21,7 +21,7 @@
     </select>
   </div>
   <input type="hidden" name="range" value="{{ range_key }}">
-  {% if yearly.metric == "sessions" %}<input type="hidden" name="metric" value="sessions">{% endif %}
+  {% if metric == "sessions" %}<input type="hidden" name="metric" value="sessions">{% endif %}
   {% if kind != "strength" %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
   {% if toolbar_section %}<input type="hidden" name="section" value="{{ toolbar_section }}">{% endif %}
   {% if range_key == "custom" %}<input type="hidden" name="from" value="{{ custom_from }}"><input type="hidden" name="to" value="{{ custom_to }}">{% endif %}
@@ -33,7 +33,7 @@
 <div id="custom-range-popover" popover class="range-popover">
   <form method="get" action="{{ toolbar_action }}">
     <input type="hidden" name="range" value="custom">
-    {% if yearly.metric == "sessions" %}<input type="hidden" name="metric" value="sessions">{% endif %}
+    {% if metric == "sessions" %}<input type="hidden" name="metric" value="sessions">{% endif %}
     {% if selected_program %}<input type="hidden" name="program" value="{{ selected_program }}">{% endif %}
     {% if kind != "strength" %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
     {% if toolbar_section %}<input type="hidden" name="section" value="{{ toolbar_section }}">{% endif %}
