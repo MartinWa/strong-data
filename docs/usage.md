@@ -246,12 +246,15 @@ calendar-year chunks.
   sessions per week for the selected window, each compared with the immediately
   preceding window of the same length. A percentage against a zero previous value
   is shown as `—`; *All time* has no comparison.
-- **This year vs previous** — cumulative volume for up to three calendar years
-  with data, through the current year. The chart uses the selected program and
-  includes a month-by-month table and yearly totals. The footer shows the current
-  year to date and the same point last year. Once four weeks of the year have
-  elapsed, it also shows the projected year-end volume and the volume needed per
-  week to match last year.
+- **This year vs previous** — cumulative weight or workout count for up to three
+  calendar years with data, through the current year. The chart uses the selected
+  program and includes a month-by-month table and yearly totals. The footer shows
+  the current year to date and the same point last year. Once four weeks of the
+  year have elapsed, it also shows the projected year-end figure and the amount
+  per week needed to match last year. The toggle in the card head switches the
+  chart, the month table and the footer from total weight to the number of
+  workouts; the yearly totals table always lists both. The URL records the choice
+  as `metric=sessions`.
 
 #### Time
 

@@ -60,6 +60,12 @@ RECORD_LABELS = {
     "strength": gettext_lazy("Strength"),
     "bodyweight": gettext_lazy("Bodyweight"),
 }
+YEARLY_METRICS = ("volume", "sessions")
+DEFAULT_YEARLY_METRIC = "volume"
+YEARLY_METRIC_LABELS = {
+    "volume": gettext_lazy("Total weight"),
+    "sessions": gettext_lazy("Workouts"),
+}
 WEEKDAYS = (
     gettext_lazy("Mon"),
     gettext_lazy("Tue"),
@@ -127,10 +133,14 @@ def parse_report_params(params):
     kind = _get(params, "kind")
     if kind not in RECORD_KINDS:
         kind = DEFAULT_RECORD_KIND
+    metric = _get(params, "metric")
+    if metric not in YEARLY_METRICS:
+        metric = DEFAULT_YEARLY_METRIC
     return {
         "range": range_key,
         "program": _get(params, "program"),
         "kind": kind,
+        "metric": metric,
         "section": _section_param(params),
         "from": _date_param(params, "from"),
         "to": _date_param(params, "to"),
@@ -149,6 +159,8 @@ def filtered_url(path, params, extra=None):
         query["program"] = params["program"]
     if params.get("kind") not in (None, "", DEFAULT_RECORD_KIND):
         query["kind"] = params["kind"]
+    if params.get("metric") not in (None, "", DEFAULT_YEARLY_METRIC):
+        query["metric"] = params["metric"]
     if params["range"] == "custom":
         if params.get("from") is not None:
             query["from"] = params["from"].isoformat()
@@ -1151,7 +1163,12 @@ def _month_tick_positions(year):
     ]
 
 
-def _volume_card(user, today, program):
+def _volume_card(user, today, program, metric=DEFAULT_YEARLY_METRIC):
+    sessions_mode = metric == "sessions"
+    curve_key = "cumulative_sessions" if sessions_mode else "cumulative_volume_kg"
+    pace_key = "sessions" if sessions_mode else "volume_kg"
+    format_total = format_int if sessions_mode else format_tonnes
+    format_pace = _rate if sessions_mode else format_tonnes
     focus = today.year
     yearly = yearly_data(user, program)
     years = [item["year"] for item in yearly["items"]]
@@ -1166,20 +1183,32 @@ def _volume_card(user, today, program):
     lines = []
     for year in sorted(drawn, reverse=True):
         points = [
-            (item["day_of_year"], item["cumulative_volume_kg"] / 1000) for item in grouped[year]
+            (
+                item["day_of_year"],
+                item["cumulative_sessions"]
+                if sessions_mode
+                else item["cumulative_volume_kg"] / 1000,
+            )
+            for item in grouped[year]
         ]
         lines.append({"label": str(year), "points": points})
+    if drawn:
+        joined = ", ".join(str(year) for year in sorted(drawn, reverse=True))
+        aria_label = (
+            gettext("Cumulative sessions for %(years)s") % {"years": joined}
+            if sessions_mode
+            else gettext("Cumulative volume for %(years)s") % {"years": joined}
+        )
+    else:
+        aria_label = (
+            gettext("Cumulative sessions") if sessions_mode else gettext("Cumulative volume")
+        )
     chart = line_chart(
         lines,
         x_max=366,
         x_ticks=_month_tick_positions(focus),
-        y_unit=" t",
-        aria_label=(
-            gettext("Cumulative volume for %(years)s")
-            % {"years": ", ".join(str(year) for year in sorted(drawn, reverse=True))}
-            if drawn
-            else gettext("Cumulative volume")
-        ),
+        y_unit="" if sessions_mode else " t",
+        aria_label=aria_label,
     )
 
     totals_rows = [
@@ -1205,11 +1234,7 @@ def _volume_card(user, today, program):
             cells.append(
                 {
                     "year": year,
-                    "value": (
-                        format_tonnes(month_items[-1]["cumulative_volume_kg"])
-                        if month_items
-                        else "—"
-                    ),
+                    "value": (format_total(month_items[-1][curve_key]) if month_items else "—"),
                 }
             )
         month_rows.append({"month": MONTHS[month - 1], "cells": cells})
@@ -1218,19 +1243,29 @@ def _volume_card(user, today, program):
     elapsed_days = (today - date(focus, 1, 1)).days + 1
     can_project = elapsed_days >= 28
     footer = {
-        "ytd": format_tonnes(pace["ytd"]["volume_kg"]),
-        "last_year": format_tonnes(pace["last_year_to_date"]["volume_kg"]),
+        "ytd": format_total(pace["ytd"][pace_key]),
+        "last_year": format_total(pace["last_year_to_date"][pace_key]),
         "can_project": can_project,
-        "projected": format_tonnes(pace["projected"]["volume_kg"]) if can_project else None,
+        "projected": (format_total(round(pace["projected"][pace_key])) if can_project else None),
         "needed_per_week": (
-            format_tonnes(pace["needed_per_week"]["volume_kg"]) + str(PER_WEEK)
-            if can_project
-            else None
+            format_pace(pace["needed_per_week"][pace_key]) + str(PER_WEEK) if can_project else None
         ),
     }
 
     return {
         "focus": focus,
+        "metric": metric,
+        "metric_options": _options(YEARLY_METRICS, YEARLY_METRIC_LABELS, metric),
+        "month_heading": (
+            gettext("Cumulative sessions by month")
+            if sessions_mode
+            else gettext("Cumulative volume by month")
+        ),
+        "month_caption": (
+            gettext("Cumulative sessions at each month end")
+            if sessions_mode
+            else gettext("Cumulative volume at each month end")
+        ),
         "drawn": sorted(drawn, reverse=True),
         "has_data": bool(drawn),
         "chart": chart,
@@ -1359,6 +1394,7 @@ def build_report(user, params, today, section="overview"):
         "selected_program": parsed["program"],
         "range_key": parsed["range"],
         "kind": parsed["kind"],
+        "metric": parsed["metric"],
         "record_options": _record_options(parsed, section),
         "report_nav": _report_nav(parsed, section),
         "section": section,
@@ -1420,7 +1456,7 @@ def build_report(user, params, today, section="overview"):
             user, start, end, program, parsed, "records", parsed["kind"], history_before
         )
     else:
-        context["yearly"] = _volume_card(user, today, program)
+        context["yearly"] = _volume_card(user, today, program, parsed["metric"])
         context["overview_highlights"] = _overview_highlights(
             context["report_nav"],
             resolved["label"],
@@ -1534,6 +1570,7 @@ def build_exercise_report(user, name, params, today):
         "range": resolved,
         "period_label": resolved["label"],
         "kind": parsed["kind"],
+        "metric": parsed["metric"],
         "toolbar_action": reverse("report_exercise", kwargs={"name": name}),
         "toolbar_section": parsed["section"],
         **_range_toolbar_context(params, parsed, resolved, today),

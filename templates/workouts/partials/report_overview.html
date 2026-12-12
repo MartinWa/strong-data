@@ -18,6 +18,11 @@
   <section class="card report-card">
     <div class="card-head">
       <h2>{% translate "This year vs previous" %}</h2>
+      <span class="segmented segmented-sm" role="group" aria-label="{% translate 'Yearly metric' %}">
+        {% for option in yearly.metric_options %}
+        <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{% querystring metric=option.key %}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
+        {% endfor %}
+      </span>
       <span class="muted small">{{ yearly.focus }} · {% translate "calendar year" %}</span>
     </div>
     {% if yearly.has_data %}
@@ -57,10 +62,10 @@
     </details>
     {% if yearly.month_rows %}
     <details class="data-table" data-print-open>
-      <summary>{% translate "Cumulative volume by month" %}</summary>
+      <summary>{{ yearly.month_heading }}</summary>
       <div class="table-wrap">
         <table class="table">
-          <caption class="visually-hidden">{% translate "Cumulative volume at each month end" %}</caption>
+          <caption class="visually-hidden">{{ yearly.month_caption }}</caption>
           <thead>
             <tr>
               <th scope="col">{% translate "Month" %}</th>
